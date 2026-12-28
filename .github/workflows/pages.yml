@@ -8,6 +8,8 @@ on:
       - 'app/assets/icon.png'
       - 'docs/screenshots/**'
       - '.github/workflows/pages.yml'
+      - '.github/scripts/prepare_fa_font.py'
+      - '.github/scripts/check_fa_font.py'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +39,9 @@ jobs:
           test -s _site/index.html
           test -s _site/fa/index.html
           test -s _site/assets/hero.webp
+          python .github/scripts/prepare_fa_font.py _site
+      - name: Validate real rendered Persian webfont
+        run: python .github/scripts/check_fa_font.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
