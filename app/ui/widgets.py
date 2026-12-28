@@ -279,7 +279,7 @@ class _AuroraMixin:
         self._aid = None
         self._ajob = None
         self._asize = None
-        self._aurora_canvas().bind("<Configure>", self._a_on_resize)
+        self._aurora_canvas().bind("<Configure>", self._a_on_resize, add="+")
         self.after(10, self._a_render)
 
     def refresh_bg(self):

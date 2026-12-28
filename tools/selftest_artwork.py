@@ -77,7 +77,7 @@ def gui_smoke():
                         panel = app.mode_surface
                         assert not errors, errors
                         assert panel.sheet is not None
-                        assert panel.winfo_width() >= page._parent_canvas.winfo_width() * .9
+                        assert panel.winfo_width() >= page._parent_canvas.winfo_width() * .9, (panel.winfo_geometry(), page.winfo_geometry(), page._parent_canvas.winfo_geometry())
                         assert len(panel.buttons) == 10
                         assert app.grid_size()[0] == 2
                         assert app.content.winfo_width() >= app.winfo_width() * .7
