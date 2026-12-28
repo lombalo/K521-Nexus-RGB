@@ -14,7 +14,7 @@
 
 [![Download latest release](https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-7c3aed?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lombalo/K521-Nexus-RGB/releases/latest)
 
-[English](README.md) · **فارسی**
+[English](README.md) · **فارسی** · [وب‌سایت پروژه](https://lombalo.github.io/K521-Nexus-RGB/fa/)
 
 [امکانات](#features) · [تصاویر محیط برنامه](#gallery) · [راه‌اندازی](#quick-start) · [جزئیات فنی](#under-the-hood)
 
@@ -44,7 +44,7 @@
 <tr>
 <td width="50%" valign="top" align="right">
 <p dir="rtl" align="right"><strong>🎨 شخصی‌سازی محیط کار</strong></p>
-شش پوسته شامل چهار تم تاریک و دو تم روشن؛ پس‌زمینهٔ اختیاری کاراکتر Nexus و ذخیره، بارگذاری، ورود و خروج پروفایل‌های نورپردازی.
+شش پوسته شامل چهار تم تاریک و دو تم روشن؛ پس‌زمینهٔ واکنش‌گرای کاراکتر Nexus در سمت راست و ذخیره، بارگذاری، ورود و خروج پروفایل‌های نورپردازی.
 </td>
 <td width="50%" valign="top" align="right">
 <p dir="rtl" align="right"><strong>🔬 کارگاه پروتکل</strong></p>
@@ -82,7 +82,7 @@
 <div align="center">
 <img src="docs/screenshots/lighting.png" width="100%" alt="صفحه نورپردازی">
 <p><b>نورپردازی</b> · همهٔ افکت‌ها و تنظیمات در یک محیط.</p>
-<p dir="rtl">در نسخهٔ 1.10.0 تصویر کاراکتر به نوار کناری و پس‌زمینهٔ صفحات اضافه شده است. از گزینهٔ <b>Character artwork</b> می‌توانید تصویر را خاموش کنید. تصاویر این بخش چیدمان اصلی رابط را نشان می‌دهند.</p>
+<p dir="rtl">در نسخهٔ 1.11.0 تصویر کاراکتر به‌صورت ثابت و واکنش‌گرا در سمت راست قرار دارد. بخش About به‌صورت خودکار نسخهٔ جدید را بررسی می‌کند؛ دانلود و نصب تنها با انتخاب شما انجام می‌شود و فایل اجرایی پیش از جایگزینی با SHA-256 منتشرشده در گیت‌هاب بررسی می‌شود. تصاویر این بخش چیدمان پیشین رابط را نشان می‌دهند.</p>
 </div>
 
 <table dir="rtl">

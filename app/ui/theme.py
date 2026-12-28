@@ -181,7 +181,6 @@ DEFAULT_THEME = "Abyss"
 
 _active_name = DEFAULT_THEME
 _active = THEMES[DEFAULT_THEME]
-_artwork_enabled = True
 _listeners = []          # callables run after a theme switch
 
 
@@ -224,12 +223,11 @@ def _read_settings():
 
 
 def load_choice():
-    global _active_name, _active, _artwork_enabled
+    global _active_name, _active
     data = _read_settings()
     name = data.get("theme")
     if isinstance(name, str) and name in THEMES:
         _active_name, _active = name, THEMES[name]
-    _artwork_enabled = data.get("character_artwork", True) is not False
 
 
 def save_choice(name):
@@ -237,21 +235,12 @@ def save_choice(name):
         path = _settings_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         data = _read_settings()
-        data.update(theme=name, character_artwork=_artwork_enabled)
+        data.update(theme=name)
+        data.pop("character_artwork", None)  # retired preference
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f)
     except OSError:
         pass
-
-
-def artwork_enabled():
-    return _artwork_enabled
-
-
-def set_artwork_enabled(enabled):
-    global _artwork_enabled
-    _artwork_enabled = bool(enabled)
-    save_choice(_active_name)
 
 
 def color_map_between(old_name, new_name):
@@ -537,15 +526,12 @@ def _card_master(accent, name=None):
 def aurora_photo(w, h):
     from PIL import Image as PILImage
     from PIL import ImageTk
-    from .artwork import wallpaper_image
     w = max(64, int(w))
     h = max(64, int(h))
-    key = (_active_name, "aurora", _artwork_enabled, w, h)
+    key = (_active_name, "aurora", w, h)
     if key in _PHOTO_CACHE:
         return _PHOTO_CACHE[key]
     base = _aurora_master().resize((w, h), PILImage.BILINEAR)
-    if _artwork_enabled:
-        base = wallpaper_image(base, is_dark())
     photo = ImageTk.PhotoImage(base)
     _PHOTO_CACHE[key] = photo
     # Size and theme changes can otherwise retain every large Tk image.

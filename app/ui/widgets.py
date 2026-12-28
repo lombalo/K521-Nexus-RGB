@@ -202,17 +202,17 @@ class GlassCard(ctk.CTkFrame):
 
 
 class ArtworkPanel(ctk.CTkFrame):
-    """Responsive character art in otherwise unused sidebar space.
+    """Responsive full-height artwork in the right-side wallpaper area.
 
-    A placed image never contributes a requested size to the packer, so
-    theme selection, connection state and navigation keep their own space.
+    A placed image never contributes a requested size to the layout; the
+    main page and navigation never compete with the portrait.
     """
 
     def __init__(self, master):
-        super().__init__(master, fg_color=T.GLASS, corner_radius=0,
+        super().__init__(master, fg_color=T.ROOT_BG, corner_radius=0,
                          border_width=0, height=1)
-        self.pack_propagate(False)
-        self._label = tk.Label(self, bg=T.GLASS, borderwidth=0,
+        self.grid_propagate(False)
+        self._label = tk.Label(self, bg=T.ROOT_BG, borderwidth=0,
                                highlightthickness=0, padx=0, pady=0)
         self._label.place(x=0, y=0, relwidth=1, relheight=1)
         self._photo = None
@@ -233,18 +233,18 @@ class ArtworkPanel(ctk.CTkFrame):
         if not self.winfo_exists():
             return
         from PIL import ImageTk
-        from .artwork import sidebar_image
+        from .artwork import right_wallpaper
         w, h = self.winfo_width(), self.winfo_height()
-        key = (w, h, T.active_name(), T.artwork_enabled())
+        key = (w, h, T.active_name())
         if key == self._render_key:
             return
         self._render_key = key
-        self._label.configure(bg=T.GLASS)
-        if not T.artwork_enabled() or w < 20 or h < 40:
+        self._label.configure(bg=T.ROOT_BG)
+        if w < 24 or h < 40:
             self._label.configure(image="")
             self._photo = None
             return
-        self._photo = ImageTk.PhotoImage(sidebar_image(w, h, T.GLASS, T.is_dark()))
+        self._photo = ImageTk.PhotoImage(right_wallpaper(w, h, T.ROOT_BG, T.is_dark()))
         self._label.configure(image=self._photo)
 
 
@@ -285,7 +285,7 @@ class _AuroraMixin:
             if self._aid is None and self._asize is None:
                 self._ajob = self.after(120, self._a_render)   # retry once sized
             return
-        key = (w, h, T.active_name(), T.artwork_enabled())
+        key = (w, h, T.active_name())
         if self._asize == key and self._aid is not None:
             return
         self._asize = key

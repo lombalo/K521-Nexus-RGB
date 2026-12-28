@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://lombalo.github.io/K521-Nexus-RGB/sitemap.xml

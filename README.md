@@ -15,7 +15,7 @@ An independent Windows lighting controller built from reverse-engineered HID beh
 
 [![Download latest release](https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-7c3aed?style=for-the-badge&logo=github&logoColor=white)](https://github.com/lombalo/K521-Nexus-RGB/releases/latest)
 
-**English** · [فارسی](README_FA.md)
+**English** · [فارسی](README_FA.md) · [Project website](https://lombalo.github.io/K521-Nexus-RGB/)
 
 [Features](#features) · [Gallery](#gallery) · [Quick start](#quick-start) · [Under the hood](#under-the-hood)
 
@@ -41,7 +41,7 @@ Brightness, speed, direction on supported modes, three-color order, Pause and Of
 <tr>
 <td width="50%" valign="top">
 <h3>🎨 Personalize your workspace</h3>
-Six themes — four dark and two light — optional Nexus character wallpaper, plus lighting profiles you can save, load, import and export.
+Six themes — four dark and two light — responsive right-side Nexus character wallpaper, plus lighting profiles you can save, load, import and export.
 </td>
 <td width="50%" valign="top">
 <h3>🔬 Protocol workshop</h3>
@@ -76,7 +76,7 @@ Raw HID packets, hardware diagnostics, guided probe, full packet logs and automa
 <div align="center">
 <img src="docs/screenshots/lighting.png" width="100%" alt="K521 Nexus RGB — Lighting page">
 <p><b>Lighting</b> · Your keyboard, effects and controls in one place.</p>
-<p>Version 1.10.0 adds optional character artwork in the sidebar and page backgrounds. Turn it off using <b>Character artwork</b> in the sidebar. The screenshots below show the original UI layout.</p>
+<p>Version 1.11.0 introduces a fixed, responsive character wallpaper on the right and an About page that checks for updates automatically. You choose when to download and install an update; the EXE is verified against the SHA-256 digest published by GitHub before replacement. The screenshots below show the earlier UI layout.</p>
 </div>
 
 <table>

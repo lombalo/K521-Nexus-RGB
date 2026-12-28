@@ -1,8 +1,8 @@
 @echo off
 setlocal EnableDelayedExpansion
-title K521 Nexus RGB v1.10.0 - EXE Builder
+title K521 Nexus RGB v1.11.0 - EXE Builder
 echo ============================================================
-echo   K521 Nexus RGB - one-click EXE builder  (v1.10.0)
+echo   K521 Nexus RGB - one-click EXE builder  (v1.11.0)
 echo   unofficial Redragon K521 lighting tool
 echo ============================================================
 echo.
@@ -72,7 +72,7 @@ del /q build_gui.log build_probe.log >nul 2>nul
 
 echo.
 echo ============================================================
-echo   DONE!  K521 Nexus RGB v1.10.0
+echo   DONE!  K521 Nexus RGB v1.11.0
 echo.
 echo   dist\K521_Nexus_RGB.exe   the app - copy it to ANY Windows PC
 echo   dist\K521_Probe.exe       diagnostic probe, writes probe_report.txt

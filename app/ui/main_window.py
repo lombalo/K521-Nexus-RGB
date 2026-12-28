@@ -19,6 +19,9 @@ import sys
 import threading
 import time
 import tkinter as tk
+from tkinter import messagebox
+from pathlib import Path
+import webbrowser
 
 import customtkinter as ctk
 
@@ -27,7 +30,7 @@ from ..core import protocol as P
 from ..core import profiles as PR
 from ..core.device import (K521Device, MockDevice, DeviceError, backend_info,
                            PATH_TEXT, diagnose_keyboard)
-from ..core import hiddesc
+from ..core import hiddesc, updater as U
 from .widgets import (SliderRow, StripeButton, rgb_to_hex, error_box,
                       GlassCard, AuroraScroll, AuroraPanel, ArtworkPanel, chip_title,
                       RECORDED)
@@ -123,8 +126,9 @@ class App(ctk.CTk):
         T.init_fonts(self)
         self.mock = mock
         self.title(f"Redragon K521 - Unofficial Lighting App  (v{C.APP_VERSION})")
-        self.geometry("1120x760")
-        self.minsize(980, 680)
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"{min(1440, max(980, sw - 40))}x{min(800, max(600, sh - 65))}")
+        self.minsize(min(1200, max(980, sw - 40)), min(680, max(600, sh - 65)))
         self.configure(fg_color=T.ROOT_BG)
         self._init_dpi()
         try:
@@ -158,6 +162,13 @@ class App(ctk.CTk):
         self._log_lines = []               # mirror of the packet log (for files)
         self._logq = queue.Queue()         # log lines from any thread
         self._resultq = queue.Queue()      # (callback, result) from worker threads
+        self._update_info = None
+        self._update_phase = "idle"
+        self._update_message = "Check for newer releases on GitHub."
+        self._update_progress = 0
+        self._staged_update = None
+        self._update_widgets = None
+        self._closing_for_update = False
 
         # lazily-built page widgets (Diagnostics page builds its logbox)
         self.logbox = None
@@ -169,6 +180,7 @@ class App(ctk.CTk):
         self.grid_rowconfigure(1, weight=1)
         self._build_sidebar()
         self._build_main_area()
+        self._build_wallpaper()
         self._build_statusbar()
 
         self.pages = {}
@@ -187,6 +199,8 @@ class App(ctk.CTk):
 
         self.after(100, self._poll_log)
         self.after(300, self.connect_device)
+        if not self.mock:
+            self.after(1200, self._check_updates)  # metadata only; no silent installation
 
     # ------------------------------------------------------------------ DPI
     def _init_dpi(self):
@@ -256,25 +270,38 @@ class App(ctk.CTk):
             dynamic_resizing=False)
         self.theme_menu.set(T.active_name())
         self.theme_menu.pack(side="bottom", pady=(0, 8), padx=12, anchor="w")
-        self.artwork_var = tk.BooleanVar(value=T.artwork_enabled())
-        self.artwork_switch = ctk.CTkSwitch(
-            side, text="Character artwork", variable=self.artwork_var,
-            command=self._toggle_artwork, font=T.F_SMALL,
-            text_color=T.TEXT_SOFT, fg_color=T.GLASS_2,
-            progress_color=T.ACCENT_DIM, button_color="#eaf2ff",
-            button_hover_color="#ffffff")
-        self.artwork_switch.pack(side="bottom", padx=14, pady=(0, 8), anchor="w")
-        self.artwork_panel = ArtworkPanel(side)
-        self.artwork_panel.pack(side="top", fill="both", expand=True,
-                                padx=10, pady=(8, 10))
         self._set_nav_active("lighting")
 
-    def _toggle_artwork(self):
-        """Update only decorative layers. No lighting packets are sent."""
-        T.set_artwork_enabled(self.artwork_var.get())
-        self.artwork_panel.refresh()
-        for page in self.pages.values():
-            page.refresh_bg()
+    def _build_wallpaper(self):
+        # Separate full-height wallpaper surface; the controls retain their
+        # original width. On especially small displays the art yields space
+        # rather than forcing controls offscreen.
+        self.artwork_panel = ArtworkPanel(self)
+        self.artwork_panel.grid(row=0, column=2, rowspan=3, sticky="nsew",
+                                 padx=(0, 8), pady=(6, 6))
+        self._wallpaper_width = None
+        self.bind("<Configure>", self._resize_wallpaper, add="+")
+        self.after_idle(self._resize_wallpaper)
+
+    def _resize_wallpaper(self, event=None):
+        if event is not None and event.widget is not self:
+            return
+        width = self.winfo_width()
+        if width < 900:
+            return
+        target = min(330, max(0, width - 1000))
+        target = target if target >= 80 else 0
+        if target == self._wallpaper_width:
+            return
+        self._wallpaper_width = target
+        if target:
+            self.grid_columnconfigure(2, minsize=target + 8)
+            self.artwork_panel.configure(width=target)
+            self.artwork_panel.grid()
+            self.artwork_panel.refresh()
+        else:
+            self.grid_columnconfigure(2, minsize=0)
+            self.artwork_panel.grid_remove()
 
     def _set_nav_active(self, key):
         for k, b in self.nav_buttons.items():
@@ -1666,7 +1693,9 @@ class App(ctk.CTk):
     # ABOUT PAGE
     # =====================================================================
     def _page_about(self):
-        page = AuroraPanel(self.content)
+        page = AuroraScroll(self.content,
+                            scrollbar_button_color=T.BORDER_HI,
+                            scrollbar_button_hover_color=T.ACCENT_DIM)
         self.pages["about"] = page
 
         card = GlassCard(page, accent=True)
@@ -1687,6 +1716,28 @@ class App(ctk.CTk):
         about_lbl.pack(anchor="w", padx=16, pady=(0, 14))
         self._auto_wrap(card, about_lbl)
 
+        updates = GlassCard(page)
+        updates.pack(fill="x", padx=10, pady=(0, 10))
+        chip_title(updates, caps("Software updates")).pack(anchor="w", padx=16, pady=(14, 6))
+        current = ctk.CTkLabel(updates, text="", text_color=T.ACCENT, font=T.F_BODY)
+        current.pack(anchor="w", padx=16)
+        update_status = ctk.CTkLabel(updates, text="", justify="left", text_color=T.TEXT_SOFT)
+        update_status.pack(anchor="w", padx=16, pady=(4, 6))
+        self._auto_wrap(updates, update_status)
+        progress = ctk.CTkProgressBar(updates, progress_color=T.ACCENT, fg_color=T.GLASS_2,
+                                      height=7)
+        progress.pack(fill="x", padx=16, pady=(2, 8))
+        actions = ctk.CTkFrame(updates, fg_color="transparent")
+        actions.pack(fill="x", padx=16, pady=(0, 14))
+        check = ctk.CTkButton(actions, text="Check for updates", command=self._check_updates,
+                               fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, height=34)
+        check.pack(side="left")
+        install = ctk.CTkButton(actions, text="View releases", command=self._update_click,
+                                 fg_color=T.PRIMARY, hover_color=T.PRIMARY_HOVER, height=34)
+        install.pack(side="left", padx=(8, 0))
+        self._update_widgets = (update_status, current, progress, check, install)
+        self._refresh_update_ui()
+
         card2 = GlassCard(page)
         card2.pack(fill="x", padx=10, pady=(0, 10))
         chip_title(card2, caps("GitHub & contact")).pack(anchor="w", padx=16,
@@ -1703,6 +1754,9 @@ class App(ctk.CTk):
                               text="\n".join(gh_rows))
         gh_lbl.pack(anchor="w", padx=16, pady=(0, 6))
         self._auto_wrap(card2, gh_lbl)
+        ctk.CTkButton(card2, text="Visit project website", command=lambda: webbrowser.open(C.WEBSITE_URL),
+                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, height=32).pack(
+                          anchor="w", padx=16, pady=(4, 14))
 
         card3 = GlassCard(page)
         card3.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -1718,8 +1772,129 @@ class App(ctk.CTk):
         self._auto_wrap(card3, d_lbl)
         page.refresh_bg()
 
+    # --------------------------------------------------------- release updater
+    def _set_update_status(self, message, phase=None):
+        self._update_message = message
+        if phase is not None:
+            self._update_phase = phase
+        self._refresh_update_ui()
+
+    def _refresh_update_ui(self):
+        info = self._update_info
+        newer = bool(info and info.newer)
+        if "about" in self.nav_buttons:
+            self.nav_buttons["about"].configure(text="ⓘ  About  • Update" if newer else "ⓘ  About")
+        if self._update_widgets is None:
+            return
+        status, current, progress, check, install = self._update_widgets
+        status.configure(text=self._update_message)
+        current.configure(text=f"Installed: v{C.APP_VERSION}   ·   Latest: {info.tag if info else '—'}")
+        progress.set(self._update_progress / 100)
+        busy = self._update_phase in ("checking", "downloading", "installing")
+        check.configure(state="disabled" if busy else "normal",
+                        text="Checking..." if self._update_phase == "checking" else "Check for updates")
+        if self._staged_update is not None:
+            title = "Install & restart"
+        elif self._update_phase == "downloading":
+            title = "Downloading..."
+        elif newer and info.installable and U.can_install() and not self.mock:
+            title = "Download & install"
+        else:
+            title = "View releases"
+        install.configure(text=title, state="disabled" if busy else "normal")
+
+    def _check_updates(self):
+        if self._update_phase in ("checking", "downloading", "installing") or self._staged_update:
+            return
+        self._update_progress = 0
+        self._set_update_status("Checking GitHub Releases…", "checking")
+
+        def worker():
+            try:
+                result = U.check_latest(C.APP_VERSION)
+                self._resultq.put((self._update_checked, result))
+            except Exception as exc:
+                self._resultq.put((self._update_failed, str(exc)))
+        threading.Thread(target=worker, daemon=True, name="nexus-update-check").start()
+
+    def _update_checked(self, info):
+        self._update_info = info
+        if not info.newer:
+            self._set_update_status("You are running the latest version.", "idle")
+        elif not info.installable:
+            self._set_update_status(f"{info.tag} is available. The verified Windows asset is not ready; check again later.", "idle")
+            self.set_status(f"Update available: {info.tag} — Open About")
+        else:
+            self._set_update_status(f"New version {info.tag} is available. Install only when you are ready.", "idle")
+            self.set_status(f"Update available: {info.tag} — Open About")
+
+    def _update_failed(self, message):
+        self._set_update_status(f"Update could not be completed: {message}", "idle")
+
+    def _update_click(self):
+        if self._update_phase in ("checking", "downloading", "installing"):
+            return
+        if self._staged_update is not None:
+            self._install_staged()
+            return
+        info = self._update_info
+        if not (info and info.installable and U.can_install() and not self.mock):
+            webbrowser.open(U.RELEASES_URL)
+            return
+        if self._busy:
+            self._set_update_status("Stop the running keyboard test before installing an update.")
+            return
+        if not messagebox.askyesno("Install Nexus update",
+                f"Download {info.tag}, verify it, then restart K521 Nexus RGB?\n\n"
+                "Your lighting profiles and settings will be kept.", parent=self):
+            return
+        self._update_progress = 0
+        self._set_update_status(f"Downloading {info.tag}…", "downloading")
+
+        def on_progress(percent):
+            self._resultq.put((self._update_download_progress, percent))
+
+        def worker():
+            try:
+                stage = U.download_verified(info, Path(sys.executable), on_progress)
+                self._resultq.put((self._update_downloaded, (stage, info)))
+            except Exception as exc:
+                self._resultq.put((self._update_failed, str(exc)))
+        threading.Thread(target=worker, daemon=True, name="nexus-update-download").start()
+
+    def _update_download_progress(self, percent):
+        self._update_progress = percent
+        self._set_update_status(f"Downloading verified release… {percent}%")
+
+    def _update_downloaded(self, payload):
+        self._staged_update = payload
+        self._update_progress = 100
+        self._set_update_status("Download verified. Ready to install and restart.", "idle")
+        self._install_staged()
+
+    def _install_staged(self):
+        if not self._staged_update:
+            return
+        if self._busy:
+            self._set_update_status("Update verified. Stop the running keyboard test, then press Install & restart.", "idle")
+            return
+        stage, info = self._staged_update
+        try:
+            U.launch_installer(stage, info)
+        except Exception as exc:
+            self._update_failed(str(exc))
+            return
+        self._closing_for_update = True
+        self._set_update_status("Restarting with the verified new version…", "installing")
+        self.after(50, self.destroy)
+
     # ----------------------------------------------------------------- exit
     def destroy(self):
+        try:
+            if self._staged_update and not self._closing_for_update:
+                self._staged_update[0].unlink(missing_ok=True)
+        except OSError:
+            pass
         try:
             self._cancel.set()
             if self.device:
