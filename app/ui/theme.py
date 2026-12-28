@@ -531,7 +531,7 @@ def aurora_photo(w, h):
     key = (_active_name, "aurora", w, h)
     if key in _PHOTO_CACHE:
         return _PHOTO_CACHE[key]
-    base = _aurora_master().resize((w, h), PILImage.BILINEAR)
+    base = PILImage.new("RGB", (w, h), THEMES[_active_name]["PAGE"])
     photo = ImageTk.PhotoImage(base)
     _PHOTO_CACHE[key] = photo
     # Size and theme changes can otherwise retain every large Tk image.

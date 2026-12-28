@@ -32,11 +32,10 @@ from ..core.device import (K521Device, MockDevice, DeviceError, backend_info,
                            PATH_TEXT, diagnose_keyboard)
 from ..core import hiddesc, updater as U
 from .widgets import (SliderRow, StripeButton, rgb_to_hex, error_box,
-                      GlassCard, AuroraScroll, AuroraPanel, ArtworkPanel, chip_title,
+                      GlassCard, AuroraScroll, AuroraPanel, ModeSurface, ModeButton, chip_title,
                       RECORDED)
 from . import theme as T
-from .theme import (banner_glow, underline_glow, separator_glow, caps,
-                    apply_window_chrome, dot_image)
+from .theme import separator_glow, caps, apply_window_chrome
 
 
 COLOR_NAMES = {(255, 0, 0): "Red", (255, 255, 0): "Yellow", (0, 0, 255): "Blue",
@@ -125,10 +124,12 @@ class App(ctk.CTk):
         super().__init__()
         T.init_fonts(self)
         self.mock = mock
-        self.title(f"Redragon K521 - Unofficial Lighting App  (v{C.APP_VERSION})")
-        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        self.geometry(f"{min(1440, max(980, sw - 40))}x{min(800, max(600, sh - 65))}")
-        self.minsize(min(1200, max(980, sw - 40)), min(680, max(600, sh - 65)))
+        self.title(f"K521 Nexus RGB   ·   v{C.APP_VERSION}")
+        scale = max(1., self._get_window_scaling())
+        sw, sh = int(self.winfo_screenwidth()/scale), int(self.winfo_screenheight()/scale)
+        width, height = min(1020, max(800, sw-64)), min(680, max(480, sh-100))
+        self.minsize(min(860, width), min(500, height))
+        self.geometry(f"{width}x{height}")
         self.configure(fg_color=T.ROOT_BG)
         self._init_dpi()
         try:
@@ -180,7 +181,6 @@ class App(ctk.CTk):
         self.grid_rowconfigure(1, weight=1)
         self._build_sidebar()
         self._build_main_area()
-        self._build_wallpaper()
         self._build_statusbar()
 
         self.pages = {}
@@ -195,7 +195,6 @@ class App(ctk.CTk):
 
         apply_window_chrome(self)
 
-        T.prebake_themes()               # background: bake all theme art
 
         self.after(100, self._poll_log)
         self.after(300, self.connect_device)
@@ -213,21 +212,16 @@ class App(ctk.CTk):
 
     # -------------------------------------------------------------- sidebar
     def _build_sidebar(self):
-        side = ctk.CTkFrame(self, width=216, corner_radius=18, fg_color=T.GLASS,
-                            border_width=1, border_color=T.BORDER)
+        side = ctk.CTkFrame(self, width=176, corner_radius=12, fg_color=T.GLASS,
+                            border_width=0, border_color=T.BORDER)
         side.grid(row=0, column=0, rowspan=3, sticky="nsw",
                   padx=(10, 2), pady=(10, 6))
         side.grid_rowconfigure(20, weight=1)
         side.pack_propagate(False)
 
-        glow = ctk.CTkLabel(side, text="", image=banner_glow(),
-                            bg_color=T.GLASS)
-        glow.place(x=-40, y=-34, relwidth=1.35, relheight=0.22)
-        self._glow_labels.append((glow, banner_glow))
-
         logo = ctk.CTkLabel(side, text="K521", font=T.F_LOGO, text_color=T.ACCENT)
-        logo.pack(pady=(20, 0))
-        sub = ctk.CTkLabel(side, text="UNOFFICIAL  REDRAGON  APP", font=T.F_BRAND,
+        logo.pack(pady=(10, 0))
+        sub = ctk.CTkLabel(side, text="NEXUS RGB", font=T.F_BRAND,
                            text_color=T.TEXT_SOFT)
         sub.pack()
         sep = ctk.CTkLabel(side, text="", image=separator_glow())
@@ -241,7 +235,7 @@ class App(ctk.CTk):
                            ("profiles", "☰  Profiles"),
                            ("diag", "⚙  Diagnostics"),
                            ("about", "ⓘ  About")]:
-            b = ctk.CTkButton(side, text=label, anchor="w", height=40,
+            b = ctk.CTkButton(side, text=label, anchor="w", height=35,
                               fg_color="transparent", corner_radius=10,
                               font=T.F_BUTTON, text_color=T.TEXT_SOFT,
                               hover_color=T.GLASS_2,
@@ -256,13 +250,13 @@ class App(ctk.CTk):
             command=self.cancel_test, state="disabled")
         self.cancel_btn.pack(fill="x", padx=10, pady=(6, 4))
 
-        self.conn_label = ctk.CTkLabel(side, text="Device: scanning...",
+        self.conn_label = ctk.CTkLabel(side, text="Device: scanning...", wraplength=145,
                                        font=T.F_SMALL, text_color=T.WARN,
                                        justify="left")
         self.conn_label.pack(side="bottom", pady=(0, 10), padx=14, anchor="w")
         self.theme_menu = ctk.CTkOptionMenu(
             side, values=T.theme_names(), command=self.change_theme,
-            width=186, height=32, corner_radius=8, font=T.F_SMALL,
+            width=150, height=32, corner_radius=8, font=T.F_SMALL,
             fg_color=T.GLASS_2, button_color=T.GLASS_2,
             button_hover_color=T.GLASS_HOVER,
             dropdown_fg_color=T.GLASS, dropdown_hover_color=T.GLASS_HOVER,
@@ -271,31 +265,6 @@ class App(ctk.CTk):
         self.theme_menu.set(T.active_name())
         self.theme_menu.pack(side="bottom", pady=(0, 8), padx=12, anchor="w")
         self._set_nav_active("lighting")
-
-    def _build_wallpaper(self):
-        # Give the art a real minimum layout width, even on small displays.
-        # The desktop window gives the remaining space to the main controls.
-        self._wallpaper_width = 96
-        self.grid_columnconfigure(2, minsize=104)
-        self.artwork_panel = ArtworkPanel(self)
-        self.artwork_panel.grid(row=0, column=2, rowspan=3, sticky="nsew",
-                                padx=(0, 8), pady=(6, 6))
-        self.bind("<Configure>", self._resize_wallpaper, add="+")
-        self.after_idle(self._resize_wallpaper)
-        self.after(300, self._resize_wallpaper)
-
-    def _resize_wallpaper(self, event=None):
-        if event is not None and event.widget is not self:
-            return
-        width = self.winfo_width()
-        if width < 2:
-            return
-        target = min(330, max(96, width - 1000))
-        if target != self._wallpaper_width:
-            self._wallpaper_width = target
-            self.grid_columnconfigure(2, minsize=target + 8)
-            self.artwork_panel.configure(width=target)
-        self.artwork_panel.refresh()
 
     def _set_nav_active(self, key):
         for k, b in self.nav_buttons.items():
@@ -316,11 +285,6 @@ class App(ctk.CTk):
         self.last_pkt = ctk.CTkLabel(header, text="", font=T.F_MONO,
                                      text_color=T.TEXT_DIM)
         self.last_pkt.grid(row=0, column=1, padx=16, pady=(12, 2), sticky="e")
-        glow = ctk.CTkLabel(header, text="", image=underline_glow(),
-                            fg_color="transparent")
-        glow.grid(row=1, column=0, columnspan=2, sticky="w", padx=20)
-        self._glow_labels.append((glow, underline_glow))
-
         self.content = ctk.CTkFrame(self, fg_color=T.PAGE)
         self.content.grid(row=1, column=1, sticky="nsew", padx=(6, 8), pady=(4, 0))
         self.content.grid_columnconfigure(0, weight=1)
@@ -437,51 +401,35 @@ class App(ctk.CTk):
         self.pages["lighting"] = page
         page.grid_columnconfigure(0, weight=1)
 
-        hw = GlassCard(page, accent=True)
-        hw.grid(row=0, column=0, padx=10, pady=10, sticky="we")
-        chip_title(hw, caps("Light modes")).pack(anchor="w", padx=16, pady=(14, 4))
-        hw_desc = ctk.CTkLabel(hw, text="Rendered by the keyboard firmware itself. "
-                              "Click a mode to switch to it - one 07 F7 control report "
-                              "is sent. Modes marked NEW are not offered by the official "
-                              "software; they were found on a real K521.",
-                               text_color=T.TEXT_DIM, justify="left")
-        hw_desc.pack(anchor="w", padx=16)
-        self._auto_wrap(hw, hw_desc)
+        self.mode_surface = ModeSurface(page)
+        self.mode_surface.grid(row=0, column=0, padx=10, pady=8, sticky="ew")
         self.mode_buttons = {}
-        grid = ctk.CTkFrame(hw, fg_color="transparent")
-        grid.pack(fill="x", padx=12, pady=10)
-        for i, m in enumerate(C.MODES):
-            text = m["name"] + ("  [NEW]" if m["mode"] in NEW_MODES and m["mode"] != 10 else "")
-            b = ctk.CTkButton(grid, text=text, height=44, anchor="center",
-                              fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER,
-                              text_color=T.TEXT_SOFT, corner_radius=10,
-                              border_width=1, border_color=T.BORDER_HI,
-                              font=T.F_BUTTON,
-                              image=dot_image(MODE_DOT.get(mode_key(m), "#8fa0bd")),
-                              compound="left",
-                              command=lambda key=mode_key(m): self.select_mode(key))
-            b.grid(row=i // 3, column=i % 3, padx=4, pady=5, sticky="we")
-            grid.grid_columnconfigure(i % 3, weight=1)
-            self.mode_buttons[mode_key(m)] = b
+        for m in C.MODES:
+            key = mode_key(m)
+            title = m["name"] + ("  [NEW]" if m["mode"] in NEW_MODES and m["mode"] != 10 else "")
+            self.mode_buttons[key] = ModeButton(
+                self.mode_surface, title, MODE_DOT.get(key, "#8fa0bd"),
+                lambda k=key: self.select_mode(k))
 
         ctl = GlassCard(page)
         ctl.grid(row=1, column=0, padx=10, pady=(0, 10), sticky="we")
-        chip_title(ctl, caps("Mode settings")).pack(anchor="w", padx=16, pady=(14, 4))
+        chip_title(ctl, "Mode settings").pack(anchor="w", padx=12, pady=(8, 0))
         self.mode_caption = ctk.CTkLabel(ctl, text="", text_color=T.TEXT_DIM,
                                          font=T.F_BODY, justify="left")
         self.mode_caption.pack(anchor="w", padx=16)
+        self._auto_wrap(ctl, self.mode_caption)
 
         row = ctk.CTkFrame(ctl, fg_color="transparent")
         row.pack(fill="x", padx=14, pady=(6, 2))
         self.bright_slider = SliderRow(row, "Brightness", C.BRIGHTNESS_MIN,
                                        C.BRIGHTNESS_MAX, self.brightness,
                                        on_change=self._brightness_changed,
-                                       names=C.BRIGHTNESS_NAMES, label_width=100,
+                                       names=C.BRIGHTNESS_NAMES, label_width=78,
                                        value_width=66)
-        self.bright_slider.pack(side="left", padx=(0, 24))
+        self.bright_slider.pack(side="left", fill="x", expand=True, padx=(0, 12))
         self.speed_slider = SliderRow(row, "Speed", C.SPEED_MIN, C.SPEED_MAX,
-                                      self.speed, on_change=self._speed_changed)
-        self.speed_slider.pack(side="left", padx=(0, 24))
+                                      self.speed, on_change=self._speed_changed, label_width=52)
+        self.speed_slider.pack(side="left", fill="x", expand=True)
 
         drow = ctk.CTkFrame(ctl, fg_color="transparent")
         drow.pack(fill="x", padx=14, pady=(4, 2))
@@ -496,22 +444,19 @@ class App(ctk.CTk):
             text_color=T.TEXT_SOFT)
         self.dir_switch.set(DIRECTION_MODE[0][1])
         self.dir_switch.pack(side="left")
-        ctk.CTkLabel(drow, text="which way the effect moves  (verified on a real K521)",
-                     text_color=T.TEXT_DIM, font=T.F_SMALL).pack(side="left", padx=(16, 0))
-
         self.color_box = ctk.CTkFrame(ctl, fg_color="transparent")
         self.color_box.pack(fill="x", padx=14, pady=(8, 2))
         self._build_color_row()
 
         bottom = ctk.CTkFrame(ctl, fg_color="transparent")
         bottom.pack(fill="x", padx=14, pady=(8, 12))
-        self.apply_btn = ctk.CTkButton(bottom, text="⚡  Apply to keyboard", width=190,
+        self.apply_btn = ctk.CTkButton(bottom, text="⚡  Apply to keyboard", width=162,
                                        height=36, corner_radius=10,
                                        font=T.F_BUTTON, fg_color=T.PRIMARY,
                                        hover_color=T.PRIMARY_HOVER,
                                        command=self.apply_now)
         self.apply_btn.pack(side="left")
-        self.off_btn = ctk.CTkButton(bottom, text="Off (lights dark)", width=150,
+        self.off_btn = ctk.CTkButton(bottom, text="Lights off", width=108,
                                      height=36, corner_radius=10, font=T.F_BUTTON,
                                      fg_color=T.DANGER, hover_color=T.DANGER_HOVER,
                                      text_color=T.DANGER_TEXT,
@@ -522,9 +467,10 @@ class App(ctk.CTk):
                       command=self._auto_changed, progress_color=T.ACCENT,
                       button_color="#eaf2ff", button_hover_color="#ffffff",
                       text_color=T.TEXT_SOFT, font=T.F_BODY).pack(side="left", padx=18)
-        self.pkt_label = ctk.CTkLabel(bottom, text="", font=T.F_MONO,
+        self.pkt_label = ctk.CTkLabel(ctl, text="", font=T.F_MONO,
                                       text_color=T.ACCENT)
-        self.pkt_label.pack(side="left", padx=18)
+        self.pkt_label.pack(anchor="w", padx=16, pady=(0, 4))
+        self._auto_wrap(ctl, self.pkt_label)
 
         note = GlassCard(page)
         note.grid(row=2, column=0, padx=10, pady=(0, 10), sticky="we")
@@ -614,7 +560,7 @@ class App(ctk.CTk):
                 # cap: a wrapped label's reqwidth feeds back into the card
                 # width (grid propagation) - an uncapped wraplength makes the
                 # card chase its own width across hundreds of resizes
-                room = min(card.winfo_width() - padx * 2 - 10, 1150)
+                room = min(card.winfo_width() - (padx * 2 + 10) * label._get_widget_scaling(), 1150)
             except Exception:
                 return
             if room > 140:
@@ -645,10 +591,7 @@ class App(ctk.CTk):
     def _refresh_lighting(self):
         for key, b in self.mode_buttons.items():
             sel = key == self.mode_key
-            b.configure(fg_color=T.SEL if sel else T.GLASS_2,
-                        hover_color=T.SEL_HOVER if sel else T.GLASS_HOVER,
-                        text_color=T.ACCENT if sel else T.TEXT_SOFT,
-                        border_color=T.ACCENT_DIM if sel else T.BORDER_HI)
+            b.state_change("active", sel)
         m = mode_info(self.mode_key)
         bits = []
         if m["attr"] & 1:

@@ -26,7 +26,7 @@ def chip_title(parent, text, font=None, color=None, small=False):
     """Spaced small-caps section title on a deliberate dark chip."""
     return ctk.CTkLabel(parent, text="  " + text + "  ",
                         font=font or (T.F_CARD_SM if small else T.F_CARD),
-                        fg_color=T.CHIP, corner_radius=6,
+                        fg_color="transparent", corner_radius=0,
                         text_color=color or T.TEXT_SOFT)
 
 
@@ -139,114 +139,134 @@ class MiniScrollbar(tk.Canvas):
 
 
 class GlassCard(ctk.CTkFrame):
-    """Frosted glass card: a baked rounded gradient sheet (gloss top,
-    hairline border, alpha corners) drawn on the frame's canvas, above the
-    fill and below every child widget."""
-
-    _img_id = None                      # set in __init__; _draw may run earlier
-
+    """Quiet, rounded surface without a second simulated glass border."""
     def __init__(self, master, accent=False, **kw):
-        kw.setdefault("fg_color", T.GLASS)     # uniform fill: child labels
-        kw.setdefault("bg_color", T.GLASS)     # resolve to it - no dark boxes
+        kw.setdefault("fg_color", T.GLASS)
+        kw.setdefault("bg_color", T.PAGE)
         kw.setdefault("border_width", 0)
-        kw.setdefault("corner_radius", 16)
+        kw.setdefault("corner_radius", 12)
         super().__init__(master, **kw)
-        self._accent = accent
-        self._photo = None
-        self._img_id = None
-        self._job = None
-        self._size = None
-        self.bind("<Configure>", self._on_resize)
-        T.add_listener(self._theme_refresh)
-        self.after(10, self._render)
-
-    def _on_resize(self, event):
-        if (event.width, event.height) == self._size or \
-                event.width < 60 or event.height < 40:
-            return
-        if self._job is not None:
-            self.after_cancel(self._job)
-        self._job = self.after(90, self._render)
-
-    def _theme_refresh(self):
-        self._size = None
-        self._render()
-
-    def _render(self):
-        self._job = None
-        if not self.winfo_exists():
-            return
-        w, h = self.winfo_width(), self.winfo_height()
-        if w < 60 or h < 40:
-            if self._img_id is None:
-                self._job = self.after(150, self._render)
-            return
-        if w > 2400 or h > 3000:               # transient layout burst
-            return
-        self._size = (w, h)
-        self._photo = T.card_photo(w, h, self._accent)
-        if self._img_id is None:
-            self._img_id = self._canvas.create_image(
-                0, 0, anchor="nw", image=self._photo)
-        else:
-            self._canvas.itemconfig(self._img_id, image=self._photo)
-        self._canvas.tag_raise(self._img_id)
-
-    def _draw(self, no_color_updates=False):
-        super()._draw(no_color_updates)
-        if self._img_id is not None:
-            try:
-                self._canvas.tag_raise(self._img_id)
-            except Exception:
-                pass
 
 
-class ArtworkPanel(ctk.CTkFrame):
-    """Responsive full-height artwork in the right-side wallpaper area.
+class ModeSurface(tk.Canvas):
+    """One background shared by the selector and its translucent buttons."""
 
-    A placed image never contributes a requested size to the layout; the
-    main page and navigation never compete with the portrait.
-    """
-
-    def __init__(self, master):
-        super().__init__(master, fg_color=T.ROOT_BG, corner_radius=0,
-                         border_width=0, width=96, height=1)
-        self.grid_propagate(False)
-        self._label = tk.Label(self, bg=T.ROOT_BG, borderwidth=0,
-                               highlightthickness=0, padx=0, pady=0)
-        self._label.place(x=0, y=0, relwidth=1, relheight=1)
-        self._photo = None
-        self._job = None
-        self._render_key = None
-        tk.Frame.bind(self, "<Configure>", lambda _event: self.refresh(), add="+")
+    def __init__(self, parent):
+        self.scale = parent._get_widget_scaling()
+        super().__init__(parent, width=1, height=round(222*self.scale),
+                         highlightthickness=0, bd=0, bg=T.PAGE)
+        self.buttons = []
+        self.sheet = None
+        self.job = None
+        self.bind("<Configure>", self.refresh)
         T.add_listener(self.refresh)
-        self.after_idle(self.refresh)
 
-    def refresh(self):
-        if not self.winfo_exists():
-            return
-        if self._job is not None:
-            self.after_cancel(self._job)
-        self._job = self.after(70, self._render)
+    def refresh(self, event=None):
+        if self.job is not None:
+            self.after_cancel(self.job)
+        self.job = self.after(45, self.render)
 
-    def _render(self):
-        self._job = None
-        if not self.winfo_exists():
-            return
-        from PIL import ImageTk
+    def render(self):
+        from PIL import Image, ImageTk, ImageDraw
         from .artwork import right_wallpaper
+        self.job = None
+        s = self.master._get_widget_scaling()
         w, h = self.winfo_width(), self.winfo_height()
-        key = (w, h, T.active_name())
-        if key == self._render_key:
+        if w < 80 or h < 60:
             return
-        self._render_key = key
-        self._label.configure(bg=T.ROOT_BG)
-        if w < 24 or h < 40:
-            self._label.configure(image="")
-            self._photo = None
+        cols = 3 if w >= 525*s else 2
+        rows = (len(self.buttons)+cols-1)//cols
+        target = round((42+rows*45)*s)
+        if h != target:
+            self.configure(height=target)
+        self.scale = s
+        bg = Image.new("RGB", (w,h), T.GLASS)
+        # Paint through the controls, with no requested width for the artwork.
+        pw = min(round(w*.48), round(h*1.04))
+        ph = round(pw*1.72)
+        art = right_wallpaper(pw, ph, T.GLASS, T.is_dark())
+        bg.paste(Image.blend(Image.new("RGB",art.size,T.GLASS), art,
+                             .86 if T.is_dark() else .52), (w-pw, -round(ph*.075)))
+        mask = Image.new("L", (w,h))
+        ImageDraw.Draw(mask).rounded_rectangle((0,0,w-1,h-1),radius=round(13*s),fill=255)
+        self.sheet = Image.composite(bg, Image.new("RGB",bg.size,T.PAGE),mask)
+        self.photo = ImageTk.PhotoImage(self.sheet, master=self)
+        self.delete("all")
+        self.create_image(0,0,anchor="nw",image=self.photo)
+        self.create_text(round(16*s),round(21*s),anchor="w",text="Light modes",
+                         font=(T.F_CARD[0],-round(15*s),"bold"),fill=T.TEXT_SOFT)
+        pad, gap = round(14*s), round(7*s)
+        step = (w-2*pad+gap)/cols
+        for i, b in enumerate(self.buttons):
+            r,c = divmod(i,cols)
+            x, y = pad+round(c*step), round((37+45*r)*s)
+            bw = round((c+1)*step)-round(c*step)-gap
+            bh = round(37*s)
+            b.place(x=x,y=y,width=bw,height=bh)
+            b.tile = self.sheet.crop((x,y,x+bw,y+bh))
+            b.paint()
+
+
+class ModeButton(tk.Canvas):
+    """Focusable button with a composited slice of the mode wallpaper."""
+    def __init__(self, parent, text, dot, command):
+        super().__init__(parent,highlightthickness=0,bd=0,takefocus=True,
+                         cursor="hand2",width=1,height=1,bg=T.GLASS)
+        self.title, self.dot, self.command = text, dot, command
+        self.hovered = self.focused = self.active = False
+        self.tile = None
+        parent.buttons.append(self)
+        self.bind("<Enter>",lambda e:self.state_change("hovered",True))
+        self.bind("<Leave>",lambda e:self.state_change("hovered",False))
+        self.bind("<FocusIn>",lambda e:self.state_change("focused",True))
+        self.bind("<FocusOut>",lambda e:self.state_change("focused",False))
+        self.bind("<ButtonRelease-1>",self.click)
+        for key in ("<Return>","<space>"):
+            self.bind(key,lambda e:self.command())
+
+    def click(self, event):
+        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+            self.focus_set()
+            self.command()
+
+    def cget(self, key):
+        return self.title if key == "text" else super().cget(key)
+
+    def state_change(self, field, value):
+        if getattr(self,field) != value:
+            setattr(self,field,value)
+            self.paint()
+
+    def paint(self):
+        if self.tile is None:
             return
-        self._photo = ImageTk.PhotoImage(right_wallpaper(w, h, T.ROOT_BG, T.is_dark()))
-        self._label.configure(image=self._photo)
+        from PIL import Image, ImageDraw, ImageTk
+        from tkinter.font import Font
+        s = self.master.scale
+        w,h = self.tile.size
+        fill = (T.SEL_HOVER if self.hovered else T.SEL) if self.active else (
+                T.GLASS_HOVER if self.hovered else T.GLASS_2)
+        ink = T.ACCENT if self.active else T.TEXT_SOFT
+        edge = T.ACCENT if self.focused or self.active else T.BORDER_HI
+        result = self.tile.copy()
+        draw = ImageDraw.Draw(result,"RGBA")
+        from PIL import ImageColor
+        draw.rounded_rectangle((0,0,w-1,h-1), radius=round(9*s),
+            fill=ImageColor.getrgb(fill)+(195 if self.active or self.hovered else 158,),
+            outline=ImageColor.getrgb(edge)+(245 if self.focused or self.active else 140,),
+            width=max(1,round(s)))
+        self.photo = ImageTk.PhotoImage(result,master=self)
+        self.delete("all")
+        self.create_image(0,0,anchor="nw",image=self.photo)
+        label = self.title.replace("  [NEW]", "")
+        size = round(12*s)
+        self.face = Font(self, family=T.F_BUTTON[0],size=-size,weight="bold")
+        while self.face.measure(label) > w-32*s and size > 9*s:
+            size -= 1
+            self.face.configure(size=-size)
+        x = (w-self.face.measure(label)-15*s)/2
+        self.create_oval(x,h/2-4*s,x+8*s,h/2+4*s,fill=self.dot,outline="")
+        self.create_text(x+15*s,h/2,anchor="w",text=label,font=self.face,fill=ink)
 
 
 class _AuroraMixin:
@@ -313,8 +333,14 @@ class AuroraScroll(ctk.CTkScrollableFrame, _AuroraMixin):
                                  highlightthickness=0)
         self._bglabel.place(x=0, y=0, anchor="nw")
         self._swap_scrollbar()
+        # Keep the embedded frame as wide as the actual viewport at every DPI.
+        self._parent_canvas.bind("<Configure>", self._fit_content, add="+")
         self._aurora_init(lambda: self._parent_canvas, self._content_size)
         T.add_listener(self._theme_refresh)
+
+    def _fit_content(self, event):
+        if event.width > 1:
+            self._parent_canvas.itemconfigure(self._create_window_id, width=event.width)
 
     def _swap_scrollbar(self):
         """Replace CTkScrollbar (120 ms full redraw per set() call) with the
@@ -330,8 +356,7 @@ class AuroraScroll(ctk.CTkScrollableFrame, _AuroraMixin):
         self._scrollbar.grid(row=1, column=1, sticky="ns", padx=(0, 2), pady=2)
 
     def _content_size(self):
-        w = min(max(self._parent_canvas.winfo_width(),
-                    self.winfo_reqwidth()), 2400)
+        w = min(self._parent_canvas.winfo_width(), 4096)
         h = min(max(self._parent_canvas.winfo_height(),
                     self.winfo_reqheight()), 3000)
         return w, h
@@ -467,12 +492,12 @@ class SliderRow(ctk.CTkFrame if ctk else object):
         self.val = ctk.CTkLabel(self, text=self._text(value), width=value_width)
         self.val.pack(side="right")
         self.slider = ctk.CTkSlider(self, from_=frm, to=to, number_of_steps=to - frm,
-                                    command=self._chg, width=170,
+                                    command=self._chg, width=90,
                                     fg_color=T.BORDER_HI, progress_color=T.ACCENT,
                                     button_color="#eaf2ff",
                                     button_hover_color="#ffffff")
         self.slider.set(value)
-        self.slider.pack(side="right", padx=8)
+        self.slider.pack(side="right", padx=6, fill="x", expand=True)
 
     def _text(self, v):
         v = int(v) if float(v).is_integer() else v

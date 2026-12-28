@@ -63,33 +63,59 @@ def gui_smoke():
                     time.sleep(0.02)
 
             try:
-                app.geometry("1360x760")
-                pump(2.5)
-                assert not hasattr(app, "artwork_switch"), "obsolete switch remains"
-                assert app.artwork_panel._photo is not None, (app.winfo_geometry(), app.artwork_panel.winfo_geometry(), app.artwork_panel.winfo_ismapped(), errors)
-                assert app.artwork_panel.winfo_rootx() >= app.content.winfo_rootx() + app.content.winfo_width()
+                import customtkinter as ctk
+                assert not hasattr(app, "artwork_panel")
+                assert not hasattr(app, "artwork_switch")
+                assert app.minsize()[0] <= 860
+                for scale in (1.0, 1.25):
+                    ctk.set_widget_scaling(scale)
+                    ctk.set_window_scaling(scale)
+                    for size in ("1020x680", "860x530"):
+                        app.geometry(size)
+                        pump(1.2)
+                        page = app.pages["lighting"]
+                        panel = app.mode_surface
+                        assert not errors, errors
+                        assert panel.sheet is not None
+                        assert panel.winfo_width() >= page._parent_canvas.winfo_width() * .9
+                        assert len(panel.buttons) == 10
+                        assert app.grid_size()[0] == 2
+                        assert app.content.winfo_width() >= app.winfo_width() * .7
+                        for button in panel.buttons:
+                            assert button.tile is not None
+                            assert button.winfo_x()+button.winfo_width() <= panel.winfo_width()+1
+                            assert button.winfo_y()+button.winfo_height() <= panel.winfo_height()+1
+                        for widget in (app.apply_btn, app.off_btn, app.speed_slider.slider, app.dir_switch):
+                            assert widget.winfo_ismapped()
+                            assert widget.winfo_rootx()+widget.winfo_width() <= app.winfo_rootx()+app.winfo_width()
+                        print("Lighting layout", size, scale, app.winfo_geometry(), panel.winfo_geometry())
+                ctk.set_widget_scaling(1.0)
+                ctk.set_window_scaling(1.0)
+                app.geometry("1020x680")
+                pump()
+                app.mode_buttons["7"].command()
+                pump()
+                assert app.mode_key == "7" and app.mode_buttons["7"].active
                 for name in ("workshop", "profiles", "diag", "about", "lighting"):
                     app.show_page(name)
                     pump(0.55)
                     assert app.pages[name]._aphoto is not None, f"{name}: missing background"
                 app.change_theme("Light Glass")
                 pump()
-                assert app.artwork_panel._photo is not None
-                app.geometry("1200x680")
-                pump()
-                assert app.artwork_panel.winfo_rootx() >= app.content.winfo_rootx() + app.content.winfo_width()
+                assert app.mode_surface.sheet is not None
+                assert app.mode_surface.sheet.getpixel((18, 20)) == Image.new("RGB", (1, 1), T.GLASS).getpixel((0, 0))
                 app.show_page("about")
                 pump()
                 app._update_checked(U.ReleaseInfo("v99.9.9", True))
                 assert "Update" in app.nav_buttons["about"].cget("text")
                 assert "v99.9.9" in app._update_message
-                app._update_checked(U.ReleaseInfo("v1.11.1", False))
+                app._update_checked(U.ReleaseInfo("v1.12.0", False))
                 assert "latest version" in app._update_message
                 assert not errors, errors
             finally:
                 app.destroy()
                 T.set_theme(old_theme, notify=False)
-    print("Right-side wallpaper and About updater mock GUI smoke passed.")
+    print("Compact integrated wallpaper and About updater mock GUI smoke passed.")
 
 
 if __name__ == "__main__":
