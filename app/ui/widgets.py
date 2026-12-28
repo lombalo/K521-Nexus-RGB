@@ -210,7 +210,7 @@ class ArtworkPanel(ctk.CTkFrame):
 
     def __init__(self, master):
         super().__init__(master, fg_color=T.ROOT_BG, corner_radius=0,
-                         border_width=0, height=1)
+                         border_width=0, width=96, height=1)
         self.grid_propagate(False)
         self._label = tk.Label(self, bg=T.ROOT_BG, borderwidth=0,
                                highlightthickness=0, padx=0, pady=0)
@@ -218,8 +218,9 @@ class ArtworkPanel(ctk.CTkFrame):
         self._photo = None
         self._job = None
         self._render_key = None
-        self.bind("<Configure>", lambda _event: self.refresh())
+        tk.Frame.bind(self, "<Configure>", lambda _event: self.refresh(), add="+")
         T.add_listener(self.refresh)
+        self.after_idle(self.refresh)
 
     def refresh(self):
         if not self.winfo_exists():

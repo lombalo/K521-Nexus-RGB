@@ -273,35 +273,29 @@ class App(ctk.CTk):
         self._set_nav_active("lighting")
 
     def _build_wallpaper(self):
-        # Separate full-height wallpaper surface; the controls retain their
-        # original width. On especially small displays the art yields space
-        # rather than forcing controls offscreen.
+        # Give the art a real minimum layout width, even on small displays.
+        # The desktop window gives the remaining space to the main controls.
+        self._wallpaper_width = 96
+        self.grid_columnconfigure(2, minsize=104)
         self.artwork_panel = ArtworkPanel(self)
         self.artwork_panel.grid(row=0, column=2, rowspan=3, sticky="nsew",
-                                 padx=(0, 8), pady=(6, 6))
-        self._wallpaper_width = None
+                                padx=(0, 8), pady=(6, 6))
         self.bind("<Configure>", self._resize_wallpaper, add="+")
         self.after_idle(self._resize_wallpaper)
+        self.after(300, self._resize_wallpaper)
 
     def _resize_wallpaper(self, event=None):
         if event is not None and event.widget is not self:
             return
         width = self.winfo_width()
-        if width < 900:
+        if width < 2:
             return
-        target = min(330, max(0, width - 1000))
-        target = target if target >= 80 else 0
-        if target == self._wallpaper_width:
-            return
-        self._wallpaper_width = target
-        if target:
+        target = min(330, max(96, width - 1000))
+        if target != self._wallpaper_width:
+            self._wallpaper_width = target
             self.grid_columnconfigure(2, minsize=target + 8)
             self.artwork_panel.configure(width=target)
-            self.artwork_panel.grid()
-            self.artwork_panel.refresh()
-        else:
-            self.grid_columnconfigure(2, minsize=0)
-            self.artwork_panel.grid_remove()
+        self.artwork_panel.refresh()
 
     def _set_nav_active(self, key):
         for k, b in self.nav_buttons.items():

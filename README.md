@@ -76,7 +76,7 @@ Raw HID packets, hardware diagnostics, guided probe, full packet logs and automa
 <div align="center">
 <img src="docs/screenshots/lighting.png" width="100%" alt="K521 Nexus RGB — Lighting page">
 <p><b>Lighting</b> · Your keyboard, effects and controls in one place.</p>
-<p>Version 1.11.0 introduces a fixed, responsive character wallpaper on the right and an About page that checks for updates automatically. You choose when to download and install an update; the EXE is verified against the SHA-256 digest published by GitHub before replacement. The screenshots below show the earlier UI layout.</p>
+<p>Version 1.11.1 introduces a fixed, responsive character wallpaper on the right and an About page that checks for updates automatically. You choose when to download and install an update; the EXE is verified against the SHA-256 digest published by GitHub before replacement. The screenshots below show the earlier UI layout.</p>
 </div>
 
 <table>

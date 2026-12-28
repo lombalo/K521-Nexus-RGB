@@ -64,9 +64,9 @@ def gui_smoke():
 
             try:
                 app.geometry("1360x760")
-                pump(1.5)
+                pump(2.5)
                 assert not hasattr(app, "artwork_switch"), "obsolete switch remains"
-                assert app.artwork_panel._photo is not None
+                assert app.artwork_panel._photo is not None, (app.winfo_geometry(), app.artwork_panel.winfo_geometry(), app.artwork_panel.winfo_ismapped(), errors)
                 assert app.artwork_panel.winfo_rootx() >= app.content.winfo_rootx() + app.content.winfo_width()
                 for name in ("workshop", "profiles", "diag", "about", "lighting"):
                     app.show_page(name)
@@ -83,7 +83,7 @@ def gui_smoke():
                 app._update_checked(U.ReleaseInfo("v99.9.9", True))
                 assert "Update" in app.nav_buttons["about"].cget("text")
                 assert "v99.9.9" in app._update_message
-                app._update_checked(U.ReleaseInfo("v1.11.0", False))
+                app._update_checked(U.ReleaseInfo("v1.11.1", False))
                 assert "latest version" in app._update_message
                 assert not errors, errors
             finally:
