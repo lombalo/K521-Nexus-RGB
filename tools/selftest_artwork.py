@@ -66,7 +66,7 @@ def gui_smoke():
                 import customtkinter as ctk
                 assert not hasattr(app, "artwork_panel")
                 assert not hasattr(app, "artwork_switch")
-                assert app.minsize()[0] <= 860
+                assert app._min_width <= 860
                 for scale in (1.0, 1.25):
                     ctk.set_widget_scaling(scale)
                     ctk.set_window_scaling(scale)
