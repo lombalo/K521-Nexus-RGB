@@ -29,7 +29,7 @@ from ..core.device import (K521Device, MockDevice, DeviceError, backend_info,
                            PATH_TEXT, diagnose_keyboard)
 from ..core import hiddesc
 from .widgets import (SliderRow, StripeButton, rgb_to_hex, error_box,
-                      GlassCard, AuroraScroll, AuroraPanel, chip_title,
+                      GlassCard, AuroraScroll, AuroraPanel, ArtworkPanel, chip_title,
                       RECORDED)
 from . import theme as T
 from .theme import (banner_glow, underline_glow, separator_glow, caps,
@@ -256,7 +256,25 @@ class App(ctk.CTk):
             dynamic_resizing=False)
         self.theme_menu.set(T.active_name())
         self.theme_menu.pack(side="bottom", pady=(0, 8), padx=12, anchor="w")
+        self.artwork_var = tk.BooleanVar(value=T.artwork_enabled())
+        self.artwork_switch = ctk.CTkSwitch(
+            side, text="Character artwork", variable=self.artwork_var,
+            command=self._toggle_artwork, font=T.F_SMALL,
+            text_color=T.TEXT_SOFT, fg_color=T.GLASS_2,
+            progress_color=T.ACCENT_DIM, button_color="#eaf2ff",
+            button_hover_color="#ffffff")
+        self.artwork_switch.pack(side="bottom", padx=14, pady=(0, 8), anchor="w")
+        self.artwork_panel = ArtworkPanel(side)
+        self.artwork_panel.pack(side="top", fill="both", expand=True,
+                                padx=10, pady=(8, 10))
         self._set_nav_active("lighting")
+
+    def _toggle_artwork(self):
+        """Update only decorative layers. No lighting packets are sent."""
+        T.set_artwork_enabled(self.artwork_var.get())
+        self.artwork_panel.refresh()
+        for page in self.pages.values():
+            page.refresh_bg()
 
     def _set_nav_active(self, key):
         for k, b in self.nav_buttons.items():

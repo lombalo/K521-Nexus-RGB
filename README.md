@@ -41,7 +41,7 @@ Brightness, speed, direction on supported modes, three-color order, Pause and Of
 <tr>
 <td width="50%" valign="top">
 <h3>🎨 Personalize your workspace</h3>
-Six themes — four dark and two light — plus lighting profiles you can save, load, import and export.
+Six themes — four dark and two light — optional Nexus character wallpaper, plus lighting profiles you can save, load, import and export.
 </td>
 <td width="50%" valign="top">
 <h3>🔬 Protocol workshop</h3>
@@ -76,6 +76,7 @@ Raw HID packets, hardware diagnostics, guided probe, full packet logs and automa
 <div align="center">
 <img src="docs/screenshots/lighting.png" width="100%" alt="K521 Nexus RGB — Lighting page">
 <p><b>Lighting</b> · Your keyboard, effects and controls in one place.</p>
+<p>Version 1.10.0 adds optional character artwork in the sidebar and page backgrounds. Turn it off using <b>Character artwork</b> in the sidebar. The screenshots below show the original UI layout.</p>
 </div>
 
 <table>

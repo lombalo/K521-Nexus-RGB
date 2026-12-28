@@ -181,6 +181,7 @@ DEFAULT_THEME = "Abyss"
 
 _active_name = DEFAULT_THEME
 _active = THEMES[DEFAULT_THEME]
+_artwork_enabled = True
 _listeners = []          # callables run after a theme switch
 
 
@@ -213,24 +214,44 @@ def _settings_path():
     return os.path.join(base, "K521_NexusRGB", "app_settings.json")
 
 
-def load_choice():
-    global _active_name, _active
+def _read_settings():
     try:
         with open(_settings_path(), encoding="utf-8") as f:
-            name = json.load(f).get("theme")
-        if name in THEMES:
-            _active_name, _active = name, THEMES[name]
-    except Exception:
-        pass
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def load_choice():
+    global _active_name, _active, _artwork_enabled
+    data = _read_settings()
+    name = data.get("theme")
+    if isinstance(name, str) and name in THEMES:
+        _active_name, _active = name, THEMES[name]
+    _artwork_enabled = data.get("character_artwork", True) is not False
 
 
 def save_choice(name):
     try:
-        os.makedirs(os.path.dirname(_settings_path()), exist_ok=True)
-        with open(_settings_path(), "w", encoding="utf-8") as f:
-            json.dump({"theme": name}, f)
-    except Exception:
+        path = _settings_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = _read_settings()
+        data.update(theme=name, character_artwork=_artwork_enabled)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except OSError:
         pass
+
+
+def artwork_enabled():
+    return _artwork_enabled
+
+
+def set_artwork_enabled(enabled):
+    global _artwork_enabled
+    _artwork_enabled = bool(enabled)
+    save_choice(_active_name)
 
 
 def color_map_between(old_name, new_name):
@@ -516,13 +537,23 @@ def _card_master(accent, name=None):
 def aurora_photo(w, h):
     from PIL import Image as PILImage
     from PIL import ImageTk
+    from .artwork import wallpaper_image
     w = max(64, int(w))
     h = max(64, int(h))
-    key = (_active_name, "aurora", w, h)
+    key = (_active_name, "aurora", _artwork_enabled, w, h)
     if key in _PHOTO_CACHE:
         return _PHOTO_CACHE[key]
-    photo = ImageTk.PhotoImage(_aurora_master().resize((w, h), PILImage.BILINEAR))
+    base = _aurora_master().resize((w, h), PILImage.BILINEAR)
+    if _artwork_enabled:
+        base = wallpaper_image(base, is_dark())
+    photo = ImageTk.PhotoImage(base)
     _PHOTO_CACHE[key] = photo
+    # Size and theme changes can otherwise retain every large Tk image.
+    # Live widgets hold their own PhotoImage refs, so retiring old cache keys
+    # cannot make an already displayed background disappear.
+    keys = [k for k in list(_PHOTO_CACHE) if len(k) > 1 and k[1] == "aurora"]
+    for old in keys[:-12]:
+        _PHOTO_CACHE.pop(old, None)
     return photo
 
 

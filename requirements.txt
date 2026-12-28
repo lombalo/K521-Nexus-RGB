@@ -8,7 +8,8 @@
 # API). Never install it - BUILD_WINDOWS.bat removes it automatically.
 hidapi>=0.14.0.post4
 
-customtkinter>=5.2.2   # modern dark UI (pulls in darkdetect + Pillow)
+customtkinter>=5.2.2   # modern dark UI
+Pillow>=10.0          # theme rendering and bundled character artwork
 
 # build only (BUILD_WINDOWS.bat installs it):
 #   pyinstaller>=6.0

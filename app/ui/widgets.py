@@ -201,6 +201,53 @@ class GlassCard(ctk.CTkFrame):
                 pass
 
 
+class ArtworkPanel(ctk.CTkFrame):
+    """Responsive character art in otherwise unused sidebar space.
+
+    A placed image never contributes a requested size to the packer, so
+    theme selection, connection state and navigation keep their own space.
+    """
+
+    def __init__(self, master):
+        super().__init__(master, fg_color=T.GLASS, corner_radius=0,
+                         border_width=0, height=1)
+        self.pack_propagate(False)
+        self._label = tk.Label(self, bg=T.GLASS, borderwidth=0,
+                               highlightthickness=0, padx=0, pady=0)
+        self._label.place(x=0, y=0, relwidth=1, relheight=1)
+        self._photo = None
+        self._job = None
+        self._render_key = None
+        self.bind("<Configure>", lambda _event: self.refresh())
+        T.add_listener(self.refresh)
+
+    def refresh(self):
+        if not self.winfo_exists():
+            return
+        if self._job is not None:
+            self.after_cancel(self._job)
+        self._job = self.after(70, self._render)
+
+    def _render(self):
+        self._job = None
+        if not self.winfo_exists():
+            return
+        from PIL import ImageTk
+        from .artwork import sidebar_image
+        w, h = self.winfo_width(), self.winfo_height()
+        key = (w, h, T.active_name(), T.artwork_enabled())
+        if key == self._render_key:
+            return
+        self._render_key = key
+        self._label.configure(bg=T.GLASS)
+        if not T.artwork_enabled() or w < 20 or h < 40:
+            self._label.configure(image="")
+            self._photo = None
+            return
+        self._photo = ImageTk.PhotoImage(sidebar_image(w, h, T.GLASS, T.is_dark()))
+        self._label.configure(image=self._photo)
+
+
 class _AuroraMixin:
     """Baked aurora image as the page background, below the cards."""
 
@@ -238,9 +285,10 @@ class _AuroraMixin:
             if self._aid is None and self._asize is None:
                 self._ajob = self.after(120, self._a_render)   # retry once sized
             return
-        if self._asize == (w, h) and self._aid is not None:
+        key = (w, h, T.active_name(), T.artwork_enabled())
+        if self._asize == key and self._aid is not None:
             return
-        self._asize = (w, h)
+        self._asize = key
         self._aphoto = T.aurora_photo(w, h)
         if self._aid is None:
             self._aid = canvas.create_image(0, 0, anchor="nw",
@@ -287,12 +335,13 @@ class AuroraScroll(ctk.CTkScrollableFrame, _AuroraMixin):
                     self.winfo_reqheight()), 3000)
         return w, h
 
-    def refresh_bg(self):
-        super().refresh_bg()
-        w, h = self._content_size()
-        if w >= 120 and h >= 80:
-            self._bglabel.configure(width=w, height=h,
-                                    image=T.aurora_photo(w, h))
+    def _a_render(self):
+        # The CTkScrollableFrame content is a real Tk window above the canvas.
+        # Mirror the canvas wallpaper on its background label on every render.
+        super()._a_render()
+        if self._aphoto is not None and self._bglabel.winfo_exists():
+            self._bglabel.configure(image=self._aphoto, bg=T.PAGE)
+            self._bglabel.lower()
 
 
 class AuroraPanel(ctk.CTkFrame, _AuroraMixin):

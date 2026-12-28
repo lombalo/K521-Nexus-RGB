@@ -32,6 +32,9 @@ jobs:
       - name: Offline self-test (no keyboard needed)
         run: python run.py --selftest
 
+      - name: Character artwork and mock GUI self-test
+        run: python -m tools.selftest_artwork --gui
+
       - name: Build K521_Nexus_RGB.exe
         run: pyinstaller --noconfirm --clean K521_Nexus_RGB.spec
 
