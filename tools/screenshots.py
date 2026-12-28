@@ -40,6 +40,9 @@ def main():
         app.geometry("1020x680+0+0")
         for theme, page, name in [
             ("Abyss", "lighting", "lighting"), ("Carbon", "workshop", "workshop"),
+            ("Carbon", "lighting", "carbon"), ("Emerald", "lighting", "emerald"),
+            ("Violet Night", "lighting", "violet"), ("Light Glass", "lighting", "glass"),
+            ("Light Warm", "lighting", "warm"),
             ("Carbon", "profiles", "profiles"), ("Carbon", "diag", "diagnostics"),
             ("Light Glass", "workshop", "light-theme")]:
             app.change_theme(theme)
