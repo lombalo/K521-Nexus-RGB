@@ -84,7 +84,7 @@ Raw HID packets, hardware diagnostics, guided probe, full packet logs and automa
 <td width="50%" align="center"><img src="docs/screenshots/readme/light-theme-60b8241214bc.png" width="100%" alt="Light theme"><br><b>Light theme</b></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/readme/diagnostics-36735f48d3fd.png" width="100%" alt="Diagnostics"><br><b>Diagnostics</b></td>
+<td align="center"><img src="docs/screenshots/readme/diagnostics-95c6e451c771.png" width="100%" alt="Diagnostics"><br><b>Diagnostics</b></td>
 <td align="center"><img src="docs/screenshots/readme/profiles-12bdb0c62eea.png" width="100%" alt="Profiles"><br><b>Profiles</b></td>
 </tr>
 </table>
