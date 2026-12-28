@@ -26,7 +26,7 @@ APP_AUTHOR = "lombalo"
 GITHUB_REPO = "https://github.com/lombalo/K521-Nexus-RGB"
 GITHUB_USER = "lombalo"
 WEBSITE_URL = "https://lombalo.github.io/K521-Nexus-RGB/"
-APP_VERSION = "1.12.0"
+APP_VERSION = "1.12.1"
 
 # ---------------------------------------------------------------- device ids
 VID = 0x1A2C                       # Redragon / SEM

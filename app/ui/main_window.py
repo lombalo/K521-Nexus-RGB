@@ -33,7 +33,7 @@ from ..core.device import (K521Device, MockDevice, DeviceError, backend_info,
 from ..core import hiddesc, updater as U
 from .widgets import (SliderRow, StripeButton, rgb_to_hex, error_box,
                       GlassCard, AuroraScroll, AuroraPanel, ModeSurface, ModeButton, chip_title,
-                      RECORDED)
+                      RECORDED, secondary_button)
 from . import theme as T
 from .theme import separator_glow, caps, apply_window_chrome
 
@@ -246,7 +246,7 @@ class App(ctk.CTk):
         self.cancel_btn = ctk.CTkButton(
             side, text="Stop running test", height=34,
             fg_color=T.DANGER, hover_color=T.DANGER_HOVER,
-            text_color=T.DANGER_TEXT, corner_radius=10,
+            text_color=T.DANGER_TEXT, text_color_disabled=T.DISABLED, corner_radius=10,
             command=self.cancel_test, state="disabled")
         self.cancel_btn.pack(fill="x", padx=10, pady=(6, 4))
 
@@ -414,10 +414,6 @@ class App(ctk.CTk):
         ctl = GlassCard(page)
         ctl.grid(row=1, column=0, padx=10, pady=(0, 10), sticky="we")
         chip_title(ctl, "Mode settings").pack(anchor="w", padx=12, pady=(8, 0))
-        self.mode_caption = ctk.CTkLabel(ctl, text="", text_color=T.TEXT_DIM,
-                                         font=T.F_BODY, justify="left")
-        self.mode_caption.pack(anchor="w", padx=16)
-        self._auto_wrap(ctl, self.mode_caption)
 
         row = ctk.CTkFrame(ctl, fg_color="transparent")
         row.pack(fill="x", padx=14, pady=(6, 2))
@@ -445,11 +441,10 @@ class App(ctk.CTk):
         self.dir_switch.set(DIRECTION_MODE[0][1])
         self.dir_switch.pack(side="left")
         self.color_box = ctk.CTkFrame(ctl, fg_color="transparent")
-        self.color_box.pack(fill="x", padx=14, pady=(8, 2))
-        self._build_color_row()
 
-        bottom = ctk.CTkFrame(ctl, fg_color="transparent")
+        self.actions_row = bottom = ctk.CTkFrame(ctl, fg_color="transparent")
         bottom.pack(fill="x", padx=14, pady=(8, 12))
+        self._build_color_row()
         self.apply_btn = ctk.CTkButton(bottom, text="⚡  Apply to keyboard", width=162,
                                        height=36, corner_radius=10,
                                        font=T.F_BUTTON, fg_color=T.PRIMARY,
@@ -467,27 +462,6 @@ class App(ctk.CTk):
                       command=self._auto_changed, progress_color=T.ACCENT,
                       button_color="#eaf2ff", button_hover_color="#ffffff",
                       text_color=T.TEXT_SOFT, font=T.F_BODY).pack(side="left", padx=18)
-        self.pkt_label = ctk.CTkLabel(ctl, text="", font=T.F_MONO,
-                                      text_color=T.ACCENT)
-        self.pkt_label.pack(anchor="w", padx=16, pady=(0, 4))
-        self._auto_wrap(ctl, self.pkt_label)
-
-        note = GlassCard(page)
-        note.grid(row=2, column=0, padx=10, pady=(0, 10), sticky="we")
-        chip_title(note, caps("About this keyboard's lighting"), small=True).pack(anchor="w", padx=16, pady=(12, 2))
-        note_lbl = ctk.CTkLabel(note, text=(
-            "The firmware knows exactly the ten modes above, and a colour is always one "
-            "of the firmware's palette colours. Sweet Colors picks one of eight pictures "
-            "stored inside the keyboard. Action key always shows a different colour on "
-            "every press. Three color always shows red, blue and green - only their order "
-            "can be picked. Rainbow only moves right to left. Free RGB values, per-key "
-            "painting and live streamed effects are not possible on the K521: its control "
-            "channel has 8-byte reports only and the keyboard has no other output channel "
-            "(measured). Brightness 1 switches the LEDs off (the firmware's fifth level, "
-            "byte 4, is just the Horse racing cycle at max - not offered)."),
-            text_color=T.TEXT_DIM, justify="left")
-        note_lbl.pack(anchor="w", padx=16, pady=(0, 12))
-        self._auto_wrap(note, note_lbl)
 
         self._refresh_lighting()
         page.refresh_bg()
@@ -500,12 +474,10 @@ class App(ctk.CTk):
         self.palette_buttons = []
         if not entries:
             self.palette = 0                 # nothing to pick: send index 0
-            note_lbl = ctk.CTkLabel(self.color_box, text=m.get("note", "This mode has no colour option."),
-                                    text_color=T.TEXT_DIM, justify="left")
-            note_lbl.pack(side="left")
-            self._auto_wrap(self.color_box, note_lbl)
+            self.color_box.pack_forget()
             self.color_hint = None
             return
+        self.color_box.pack(fill="x", padx=14, pady=(8, 2), before=self.actions_row)
         if self.palette not in [i for i, _rgb in entries]:
             self.palette = 0
         m = mode_info(self.mode_key)
@@ -582,7 +554,7 @@ class App(ctk.CTk):
         if getattr(self, "color_hint", None) is not None:
             m = mode_info(self.mode_key)
             pal = dict(palette_entries(m))
-            text = f"{color_name(pal.get(self.palette))}  (palette index {self.palette})"
+            text = f"{color_name(pal.get(self.palette))}"
             if m.get("untested"):
                 text += ("  - EXPERIMENTAL: only index 0 was measured on a real K521. "
                          "Try the other buttons and report what lights up.")
@@ -593,22 +565,6 @@ class App(ctk.CTk):
             sel = key == self.mode_key
             b.state_change("active", sel)
         m = mode_info(self.mode_key)
-        bits = []
-        if m["attr"] & 1:
-            bits.append("brightness")
-        if m["attr"] & 2:
-            bits.append("speed")
-        if dir_options(m):
-            bits.append("direction / movement")
-        if m.get("palette"):
-            bits.append("colour palette")
-        if m.get("rotations"):
-            bits.append("colour order")
-        if m.get("untested"):
-            bits.append(", ".join(m["untested"])
-                        + " (EXPERIMENTAL - not tested on a real K521 yet)")
-        if m.get("sequence"):
-            bits.append("frozen by mode " + " + mode ".join(str(x) for x in m["sequence"]))
         # options the firmware mode does not have are shown greyed out -
         # their value is not part of the packet
         has_bright = bool(m["attr"] & 1)
@@ -624,10 +580,6 @@ class App(ctk.CTk):
             self.dir_switch.configure(values=labels)
         self.dir_switch.set(next((label for byte, label in options
                                   if byte == self.direction), options[0][1]))
-        where = "found on a real K521" if m["mode"] in NEW_MODES else "official mode"
-        self.mode_caption.configure(
-            text=f"{m['name']}  -  mode {m['mode']} ({where}), "
-                 f"options: {', '.join(bits) or 'none'}")
 
     # --------------------------------------------------------- lighting ops
     def _current_packet(self) -> bytes:
@@ -672,20 +624,14 @@ class App(ctk.CTk):
 
     def _schedule_apply(self):
         if not self.auto_var.get():
-            self._show_packet()
             return
         if self._apply_job is not None:
             self.after_cancel(self._apply_job)
         self._apply_job = self.after(180, self.apply_now)
 
-    def _show_packet(self):
-        text = "  +  ".join(pkt.hex(" ").upper() for pkt in self._current_packets())
-        self.pkt_label.configure(text=text)
-
     def apply_now(self):
         """Send the 07 F7 report for the current selection (official flow)."""
         self._apply_job = None
-        self._show_packet()
         if not self.device:
             self.set_status("No device - connect the keyboard first")
             return
@@ -802,9 +748,7 @@ class App(ctk.CTk):
         intro.grid(row=0, column=0, padx=10, pady=10, sticky="we")
         chip_title(intro, caps("Protocol Workshop")).pack(anchor="w", padx=14, pady=(12, 2))
         intro_lbl = ctk.CTkLabel(intro, text=(
-            "One test per button. WATCH THE KEYBOARD while a test runs and read every "
-            "packet in the log (Diagnostics page). Tests only send the control reports "
-            "the official software uses - nothing is written to the keyboard memory."),
+            "Watch the keyboard during each test. See Diagnostics for results."),
             text_color=T.TEXT_DIM, justify="left")
         intro_lbl.pack(anchor="w", padx=16, pady=(0, 10))
         self._auto_wrap(intro, intro_lbl)
@@ -853,8 +797,7 @@ class App(ctk.CTk):
         self._auto_wrap(s, s_desc)
         row = ctk.CTkFrame(s, fg_color="transparent")
         row.pack(fill="x", padx=12, pady=(6, 10))
-        ctk.CTkButton(row, text="▶  Sweep the 10 light modes", width=210, height=34,
-                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER,
+        secondary_button(row, text="▶  Sweep the 10 light modes", width=210, height=34,
                       command=self._wk_sweep_official).pack(side="left", padx=4, pady=2)
         ctk.CTkButton(row, text=f"▶  Sweep mode numbers 1-{C.SWEEP_LAST_MODE}", width=240, height=34,
                       fg_color=T.DANGER, hover_color=T.DANGER_HOVER,
@@ -893,8 +836,7 @@ class App(ctk.CTk):
         for col in range(per_row):
             grid.grid_columnconfigure(col, weight=1, uniform="wbtn")
         for i, (label, cmd) in enumerate(items):
-            ctk.CTkButton(grid, text=label, height=34, fg_color=T.GLASS_2,
-                          hover_color=T.GLASS_HOVER, corner_radius=10, command=cmd).grid(
+            secondary_button(grid, text=label, height=34, corner_radius=10, command=cmd).grid(
                               row=i // per_row, column=i % per_row, padx=4, pady=3,
                               sticky="we")
         return grid
@@ -1143,17 +1085,14 @@ class App(ctk.CTk):
         ctk.CTkButton(btns, text="Save current as...", width=140, fg_color=T.PRIMARY,
                       hover_color=T.PRIMARY_HOVER, command=self._profile_save).pack(
                           side="left", padx=4)
-        ctk.CTkButton(btns, text="Load selected", width=120, fg_color=T.GLASS_2,
-                      hover_color=T.GLASS_HOVER, command=self._profile_load).pack(
+        secondary_button(btns, text="Load selected", width=120, command=self._profile_load).pack(
                           side="left", padx=4)
         ctk.CTkButton(btns, text="Delete selected", width=120, fg_color=T.DANGER,
                       hover_color=T.DANGER_HOVER, text_color=T.DANGER_TEXT, command=self._profile_delete).pack(
                           side="left", padx=4)
-        ctk.CTkButton(btns, text="Export...", width=100, fg_color=T.GLASS_2,
-                      hover_color=T.GLASS_HOVER, command=self._profile_export).pack(
+        secondary_button(btns, text="Export...", width=100, command=self._profile_export).pack(
                           side="left", padx=4)
-        ctk.CTkButton(btns, text="Import...", width=100, fg_color=T.GLASS_2,
-                      hover_color=T.GLASS_HOVER, command=self._profile_import).pack(
+        secondary_button(btns, text="Import...", width=100, command=self._profile_import).pack(
                           side="left", padx=4)
 
         self.profile_list = tk.Listbox(card, bg=T.LOG_BG, fg=T.TEXT_SOFT,
@@ -1200,7 +1139,6 @@ class App(ctk.CTk):
         self._set_direction(self.direction)
         self._refresh_lighting()
         self._build_color_row()
-        self._show_packet()
 
     def _profile_save(self):
         from tkinter import simpledialog
@@ -1267,12 +1205,12 @@ class App(ctk.CTk):
         row.pack(fill="x", padx=14, pady=(0, 6))
         ctk.CTkButton(row, text="⟳  Reconnect", width=118, command=self.connect_device,
                       fg_color=T.PRIMARY, hover_color=T.PRIMARY_HOVER, corner_radius=10).pack(side="left", padx=4)
-        ctk.CTkButton(row, text="Deep scan HID", width=130, command=self._deep_scan,
-                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, corner_radius=10).pack(side="left", padx=4)
-        ctk.CTkButton(row, text="Save HID info", width=130, command=self._save_hid_info,
-                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, corner_radius=10).pack(side="left", padx=4)
-        ctk.CTkButton(row, text="Recover connection", width=140, command=self._recover,
-                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, corner_radius=10).pack(side="left", padx=4)
+        secondary_button(row, text="Deep scan HID", width=130, command=self._deep_scan,
+                      corner_radius=10).pack(side="left", padx=4)
+        secondary_button(row, text="Save HID info", width=130, command=self._save_hid_info,
+                      corner_radius=10).pack(side="left", padx=4)
+        secondary_button(row, text="Recover connection", width=140, command=self._recover,
+                      corner_radius=10).pack(side="left", padx=4)
         ctk.CTkButton(row, text="Run guided probe", width=150, command=self._run_probe,
                       fg_color=T.DANGER, hover_color=T.DANGER_HOVER, text_color=T.DANGER_TEXT,
                       corner_radius=10).pack(side="left", padx=4)
@@ -1297,10 +1235,8 @@ class App(ctk.CTk):
         head = ctk.CTkFrame(card2, fg_color="transparent")
         head.pack(fill="x", padx=14, pady=(10, 2))
         chip_title(head, caps("Packet log") + "   (newest first)", small=True).pack(side="left")
-        ctk.CTkButton(head, text="Save log", width=90, fg_color=T.GLASS_2,
-                      hover_color=T.GLASS_HOVER, command=self._save_log).pack(side="right")
-        ctk.CTkButton(head, text="Clear", width=80, fg_color=T.GLASS_2,
-                      hover_color=T.GLASS_HOVER, command=self._clear_log).pack(side="right", padx=6)
+        secondary_button(head, text="Save log", width=90, command=self._save_log).pack(side="right")
+        secondary_button(head, text="Clear", width=80, command=self._clear_log).pack(side="right", padx=6)
         self.logbox = tk.Text(card2, bg=T.LOG_BG, fg=T.LOG_FG,
                               insertbackground=T.LOG_FG, relief="flat",
                               font=T.F_MONO_SM, height=12, state="disabled",
@@ -1536,8 +1472,7 @@ class App(ctk.CTk):
                         text="Device: not found\nConnect the K521 (1A2C:473F)",
                         text_color=T.WARN)
                     self.device = None
-                    self.set_status("Keyboard not found - close the official Redragon "
-                                    "software, replug the keyboard, then Reconnect")
+                    self.set_status("Reconnect the keyboard in Diagnostics.")
                     return
             self._device_connected(dev, "wired K521" if dev.pid == C.PID_WIRED
                                    else "2.4G wireless (untested)")
@@ -1666,8 +1601,8 @@ class App(ctk.CTk):
         progress.pack(fill="x", padx=16, pady=(2, 8))
         actions = ctk.CTkFrame(updates, fg_color="transparent")
         actions.pack(fill="x", padx=16, pady=(0, 14))
-        check = ctk.CTkButton(actions, text="Check for updates", command=self._check_updates,
-                               fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, height=34)
+        check = secondary_button(actions, text="Check for updates", command=self._check_updates,
+                               height=34)
         check.pack(side="left")
         install = ctk.CTkButton(actions, text="View releases", command=self._update_click,
                                  fg_color=T.PRIMARY, hover_color=T.PRIMARY_HOVER, height=34)
@@ -1691,8 +1626,8 @@ class App(ctk.CTk):
                               text="\n".join(gh_rows))
         gh_lbl.pack(anchor="w", padx=16, pady=(0, 6))
         self._auto_wrap(card2, gh_lbl)
-        ctk.CTkButton(card2, text="Visit project website", command=lambda: webbrowser.open(C.WEBSITE_URL),
-                      fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER, height=32).pack(
+        secondary_button(card2, text="Visit project website", command=lambda: webbrowser.open(C.WEBSITE_URL),
+                      height=32).pack(
                           anchor="w", padx=16, pady=(4, 14))
 
         card3 = GlassCard(page)

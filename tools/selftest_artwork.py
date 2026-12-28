@@ -46,6 +46,46 @@ class ArtworkTests(unittest.TestCase):
                     T.set_theme(old, notify=False)
 
 
+def contrast(a, b):
+    def luminance(color):
+        rgb = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
+        linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
+        return sum(v * w for v, w in zip(linear, (.2126, .7152, .0722)))
+
+    low, high = sorted((luminance(a), luminance(b)))
+    return (high + .05) / (low + .05)
+
+
+def check_button_contrast(app):
+    import customtkinter as ctk
+    from app.ui.widgets import RECORDED
+
+    required = {"Firmware version (07 FD)", "Load selected", "Export...", "Import...",
+                "Deep scan HID", "Save HID info", "Recover connection", "Clear",
+                "Save log", "Check for updates", "Visit project website"}
+    scores = []
+    for ref, props in RECORDED:
+        btn = ref()
+        if not isinstance(btn, ctk.CTkButton) or not btn.winfo_exists():
+            continue
+        if btn.cget("fg_color") != T.GLASS_2 or "text_color_disabled" not in props:
+            continue
+        label = btn.cget("text")
+        required.discard(label)
+        assert btn.cget("text_color") == T.TEXT_SOFT, label
+        assert btn.cget("text_color_disabled") == T.DISABLED, label
+        for key in ("fg_color", "hover_color"):
+            score = contrast(btn.cget("text_color"), btn.cget(key))
+            assert score >= 4.5, (label, key, score)
+            scores.append(score)
+    assert not required, required
+    assert app.cancel_btn.cget("text_color_disabled") == T.DISABLED
+    if T.active_name().startswith("Light"):
+        for bg in (T.GLASS_2, T.DANGER):
+            assert contrast(T.DISABLED, bg) >= 4.5
+    print(f"Contrast {T.active_name()}: {len(scores)//2} buttons, minimum {min(scores):.2f}:1")
+
+
 def gui_smoke():
     from app.ui.main_window import App
     old_theme = T.active_name()
@@ -96,12 +136,17 @@ def gui_smoke():
                 app.mode_buttons["7"].command()
                 pump()
                 assert app.mode_key == "7" and app.mode_buttons["7"].active
+                app.change_theme("Light Warm")
+                pump()
                 for name in ("workshop", "profiles", "diag", "about", "lighting"):
                     app.show_page(name)
                     pump(0.55)
                     assert app.pages[name]._aphoto is not None, f"{name}: missing background"
-                app.change_theme("Light Glass")
-                pump()
+                check_button_contrast(app)
+                for theme in ("Light Glass", "Light Warm", "Abyss", "Light Glass"):
+                    app.change_theme(theme)
+                    pump(.4)
+                    check_button_contrast(app)
                 assert app.mode_surface.sheet is not None
                 assert app.mode_surface.sheet.getpixel((18, 20)) == Image.new("RGB", (1, 1), T.GLASS).getpixel((0, 0))
                 app.show_page("about")
@@ -109,7 +154,7 @@ def gui_smoke():
                 app._update_checked(U.ReleaseInfo("v99.9.9", True))
                 assert "Update" in app.nav_buttons["about"].cget("text")
                 assert "v99.9.9" in app._update_message
-                app._update_checked(U.ReleaseInfo("v1.12.0", False))
+                app._update_checked(U.ReleaseInfo("v1.12.1", False))
                 assert "latest version" in app._update_message
                 assert not errors, errors
             finally:

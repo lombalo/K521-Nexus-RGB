@@ -38,7 +38,7 @@ def chip_title(parent, text, font=None, color=None, small=False):
 RECORDED = []                       # [(weakref, {prop: value}), ...]
 RECORD_ACTIVE = True
 
-_COLOR_PROPS = ("fg_color", "hover_color", "text_color", "bg_color",
+_COLOR_PROPS = ("fg_color", "hover_color", "text_color", "text_color_disabled", "bg_color",
                 "border_color", "button_color", "button_hover_color",
                 "progress_color", "selected_color", "selected_hover_color",
                 "unselected_color", "unselected_hover_color",
@@ -85,6 +85,13 @@ def _install_recorder():
 
 
 _install_recorder()
+
+
+def secondary_button(master, **kwargs):
+    """Keep neutral actions legible when switching between light and dark."""
+    return ctk.CTkButton(master, fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER,
+                         text_color=T.TEXT_SOFT, text_color_disabled=T.DISABLED,
+                         **kwargs)
 
 
 class MiniScrollbar(tk.Canvas):
@@ -454,8 +461,7 @@ class ColorPairRow(ctk.CTkFrame if ctk else object):
         self.on_change = on_change
         self.btn1 = ColorButton(self, c1, "Color 1", self._changed)
         self.btn2 = ColorButton(self, c2, "Color 2", self._changed)
-        swap = ctk.CTkButton(self, text="<->", width=34, height=34,
-                             fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER,
+        swap = secondary_button(self, text="<->", width=34, height=34,
                              border_width=1, border_color=T.BORDER_HI,
                              command=self._swap)
         self.btn1.pack(side="left", padx=(0, 6))
