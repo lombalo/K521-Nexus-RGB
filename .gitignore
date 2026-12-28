@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build artefacts (rebuild with BUILD_WINDOWS.bat)
+build/
+dist/
+build_gui.log
+build_probe.log
+
+# Local probe output
+probe_report.txt
+
+# The extracted official Redragon software - kept locally for the reverse
+# engineering scripts (re/), never published (copyright belongs to Redragon)
+Redragon K521-RGB GAMING  KEYBOARD/
+
+# OS / editor noise
+Thumbs.db
+desktop.ini

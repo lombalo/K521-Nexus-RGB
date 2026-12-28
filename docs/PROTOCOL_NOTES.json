@@ -1,0 +1,485 @@
+{
+  "source": {
+    "analysed_binary": "DeviceDriver.exe v1.0.4.3 (PE32, MFC + XYUI.dll, embedded hidapi-based HID code + SQLite), image base 0x400000",
+    "method": "Ghidra 11.3.2 headless decompilation + capstone disassembly cross-checks; config.xml, layouts/kb-k600t.xml, language/1033.lan and db/lightlayer_v1.data read directly",
+    "hardware_status": "VERIFIED on a real K521 (wired 1A2C:473F, firmware 1.00) with the K521_Probe.exe report of 2026-12-26 - see 'hardware_verified'. Items marked 'not measured' are still static-analysis only.",
+    "function_addresses": "all addresses are virtual addresses in DeviceDriver.exe"
+  },
+  "hardware_verified": {
+    "date": "2026-12-26 (two probe reports: v1.2.0 app report + K521_Probe v1.3.0, 'probe report (2)')",
+    "unit": "Redragon K521, wired, VID 1A2C PID 473F, firmware version 1.00",
+    "hid_collections": [
+      "iface 1 usage FF01:01 (Col07) - control collection, opened by the app",
+      "iface 1 usage FF00:01 (Col03) - second vendor collection: in 2 B / out 0 B / feature 0 B (measured) - no output report, unused"
+    ],
+    "report_descriptor": "06 01 FF 09 01 A1 01 85 07 09 04 15 00 26 00 FF 75 08 95 07 91 02 09 03 15 00 26 00 FF 75 08 95 07 B1 02 C0",
+    "report_descriptor_meaning": "usage page FF01 usage 01; report ID 7: OUTPUT 7 bytes (usage 04) + FEATURE 7 bytes (usage 03); NO input report - answers can only be read with GET_FEATURE",
+    "answers": {
+      "version_query_07_FD": "07 01 00 00 00 00 00 00  ->  1.00",
+      "slot_table_07_FB_01": "4 x 07 01 00 00 00 00 00 00  (table empty)",
+      "answer_path_test": "feature = answer, input = no answer, interrupt read = no answer"
+    },
+    "output_report_65_bytes": "rejected by Windows: WriteFile error 0x57 ERROR_INVALID_PARAMETER (OutputReportByteLength is 8)",
+    "modes": {
+      "1": "Horse racing",
+      "2": "looks the same as mode 1 (not a separate effect on this firmware)",
+      "3": "Three color: three FIXED colours (red, blue, green) in three zones; the palette index only rotates them - 0: red | blue | green, 1: blue | green | red, 2: green | red | blue (left to right); the official buttons 3..7 (red, yellow, magenta, cyan, white) show the same three colours",
+      "4": "Static (Often bright)",
+      "5": "Breathing",
+      "6": "Spectroscopy",
+      "7": "Rainbow: byte 4 = 2 moves right to left (0 also moves, 1 no effect); the colour index does nothing (all 8 indices move, probe 5); Off (mode 10) after it freezes the rainbow; the frozen rainbow takes its brightness from the mode 7 packet",
+      "8": "Action key: a key lights up when pressed, a different colour on every press - every colour index 0..7 shows 'always colorful' (measured): the index is ignored",
+      "9": "Sweet Colors (named \"10Blue 90Red\" by the firmware, renamed in v1.5.8 at the tester's request): a picture stored in the keyboard; the colour index picks one of 8 stored pictures (all measured) - see stored_layouts",
+      "10": "Pause (named Off in the firmware UI): freezes what is on the keyboard - after mode 7 it is the still rainbow instead of switching the LEDs off (tester, 2026-12-26) The official K521 layout has mode 10 commented out (kb-k600t.xml: <info name=\"509\" mode=\"10\" .../> and name=\"101\"), so the official software never sends it for the K521; its \"off\" is only brightness byte 0 (slider position 1) - the LEDs go dark while the effect keeps running underneath. The language file has \"521=Light Off\" but no K521 layout entry uses it. Probe 5: mode 10 after a STATIC/stored mode (e.g. 9) switches the LEDs OFF (the frame buffer is cleared), after an animated mode (7) it freezes the frame; the brightness byte of the mode 10 packet is IGNORED (candidate A = no).",
+      "11..32": "wrap around (11 -> mode 1, 12 -> mode 2, ...)"
+    },
+    "brightness_byte": "byte 6: 0 = off, 1 = low, 2 = mid, 3 = high, 4 = max (slider travels as value-1). The keyboard has FIVE mechanical brightness levels (FN+PGUP/PGDN cycles off + four levels, tester 2026-12-26); the official software exposes only four because layouts/kb-k600t.xml hard-codes brightness_max=\"4\". v1.5.3 offers all five (slider 1..5). Probe 5: brightness byte 4 on the static mode does NOT brighten - it shows the Horse racing animation; byte 4 on the animated modes (1/5/7) and byte 5 are untested (Workshop brightness test). Probe 6 (2026-12-26 23:02): byte 4 on EVERY mode = the Horse racing colour cycle at max brightness (tester: \"horse racing in all light modes\"; on Horse racing itself it just looks like high, on static it shows the animation); byte 5 on the static mode = high again. The fifth mechanical level IS the Horse racing level - there is no brighter static level.",
+    "speed_byte": "byte 5: 0 = slowest, 1 = slow, 2 = fast, 3 = fastest",
+    "direction_byte": "byte 4: 0 and 2 = right to left, 1 and 3 = left to right (tested on Horse racing; the official UI does not show it for the K521). Measured on Rainbow: byte 1 changes nothing - the app does not offer the switch for Rainbow",
+    "three_color": {
+      "measured": "2026-12-26, user report with the v1.2.0 app",
+      "index_0": "red | blue | green",
+      "index_1": "blue | green | red",
+      "index_2": "green | red | blue",
+      "index_3_to_7": "red, yellow, magenta, cyan, white buttons: the same three colours, nothing new",
+      "conclusion": "the firmware has no fourth colour for this mode; a custom 3- or 4-colour spectrum is not possible through 07 F7 (the RGB bytes are ignored), so the app shows the three orders only"
+    },
+    "static_colour": {
+      "rule": "the firmware takes the colour from the palette INDEX; the RGB bytes 4/5/7 are ignored",
+      "evidence": [
+        "07 F7 03 00 80 00 03 FF (index 0 + RGB purple) showed RED",
+        "07 F7 03 02 00 00 03 FF (index 2) showed BLUE, 07 F7 03 05 FF 00 03 FF (index 5) PURPLE, index 7 RED"
+      ],
+      "quirk": "a GREEN byte of 0xFF in a static packet starts an animated effect (looks like Horse racing) instead of a colour: indices 1 (yellow), 3 (cyan), 4 (green), 6 (white) failed in the probe only because the probe sent the palette colour's RGB; the official software never sends them (see official_palette_click)",
+      "sent_by_this_app": "07 F7 03 <index> FF 00 <bright-1> 00  (the official default colour_value 0xFF = red in the RGB bytes)",
+      "measured": "index 0 red, 1 yellow, 2 blue, 3 cyan (light blue), 4 green, 5 magenta, 6 white, 7 red - sent as index + FF 00 00 (probe report 2)",
+      "index_7": "plain red, not a free colour slot: index 7 + RGB green -> animated effect (horse racing), + RGB blue -> red, + RGB orange -> red (measured)"
+    },
+    "breathing_palette": "index 0 = rgb (rainbow), 1 yellow, 2 blue, 3 light blue (cyan), 4 green, 5 purple (magenta), 6 white, 7 red - all measured",
+    "second_collection": {
+      "usage": "FF00:01 (Col03) on iface 1",
+      "report_buffer_sizes": "input 2 B / output 0 B / feature 0 B (probe report 2)"
+    },
+    "stored_layouts": {
+      "rule": "07 F7 08 <index> 00 03 <bright-1> 00 - the index picks the picture; colours as the tester saw them, left to right",
+      "0": "light blue / red  (about 20% / 80%)",
+      "1": "blue / red / yellow / red",
+      "2": "blue / red / yellow / red (same as 1)",
+      "3": "blue / red / blue / red",
+      "4": "light blue / red / blue / red",
+      "5": "light blue / red / magenta / red",
+      "6": "light blue / red / white / red",
+      "7": "light blue / red / red / red",
+      "name": "Sweet Colors (v1.5.8; the firmware name is \"10Blue 90Red\"). The eight pictures are FIXED in the keyboard firmware - the tester asked for new patterns (e.g. blue/red/yellow/pink) but the K521 has no channel to store new pictures (measured): the four frozen rainbow palettes of Static rainbow are the only new multi-colour patterns this firmware can show."
+    },
+    "rainbow": {
+      "freeze": "mode 10 (Off) after mode 7 FREEZES the rainbow: the LEDs stay on with the six colours and do not turn off (tester, 2026-12-26 03:18).  This is the 'static rainbow' the app sends as the sequence Rainbow + Off",
+      "byte4": "byte 4 of 07 F7 on mode 7: 2 = moving right to left, 0 = also moving (probe 5), 1 = no effect",
+      "0": "the moving rainbow, same as byte 2 (probe 5 mode sweep: \"Static rainbow\" first packet with byte 4 = 0 showed the moving rainbow) - the old \"byte 0 = static rainbow\" theory was wrong",
+      "2": "the moving rainbow, right to left (measured)",
+      "1": "no effect - behaves like 2 (measured)",
+      "index": "colour index does NOTHING: all eight indices (0-7) show the moving rainbow (probe 5, Workshop rainbow_variants). The old \"Variant 1-7 might be the static rainbow\" theory is dead - the still rainbow is the mode 10 freeze.",
+      "frozen_brightness": "RESOLVED (probe 5, 2026-12-26): the frozen rainbow takes its brightness from the MODE 7 packet - A: mode 10 (freeze) alone with a new brightness byte = NO effect; B: rainbow re-send (byte 4 = 2) with the new byte, then freeze = YES (\"low static rainbow\"); C: mode switch (static red) + rainbow + freeze = YES. v1.5.5: the Static rainbow button sends [mode 7 byte 4 = 2 with the brightness, mode 10 freeze] and the Pause button re-sends the frozen mode with the new brightness + freeze when the slider moves (the freeze packet alone ignores it).",
+      "frozen_random_palette": "RESOLVED (tester, 2026-12-28): the SPEED byte of the mode 7 packet decides which part of the colour wheel the freeze captures - moving the speed slider changed the frozen palette deterministically per speed. The probe 6 \"random palette\" was the timing jitter of the freeze at one speed. v1.5.8: the Static rainbow buttons are the four measured frozen palettes (button N = speed byte N-1), no speed slider for the mode.",
+      "mechanical_brightness": "The keyboard shortcut (FN+PGUP/PGDN) does NOT change the brightness of the frozen rainbow (tester, probe 6 run): the frozen frame ignores brightness changes - only the app re-send (mode 7 packet with the new byte + freeze) works. Firmware behaviour.",
+      "frozen_palettes": {
+        "speed 1": "red | yellow | green | light blue | blue | magenta",
+        "speed 2": "magenta | green | light blue | blue | magenta | red",
+        "speed 3": "green | light blue | blue | magenta | red",
+        "speed 4": "light blue | blue | magenta | red | pink",
+        "speed 5-8": "UNTESTED on the freeze (the --full probe phase 6 freezes the rainbow once per speed byte 0..15 - report what appears; the moving rainbow showed nothing new at those bytes in probe 7)"
+      }
+    }
+  },
+  "device": {
+    "name": "Redragon K521 RGB (layout family kb-k600t)",
+    "vid": "0x1A2C",
+    "pid_wired": "0x473F",
+    "pid_wireless_dongle": "0x7FFF",
+    "device_type": 201,
+    "protocol_family": "B (200..299); dispatch in FUN_00426ae0: type < 201 = family A",
+    "hid_interface": "MI_01 (config.xml: VID_1A2C&PID_473F&MI_01)",
+    "control_collection": "usage page 0xFF01, usage 0x01 - the only collection the driver keeps open (FUN_0043e840 closes every other collection)"
+  },
+  "hid_channel": {
+    "report_id": "0x07",
+    "report_size_bytes": 8,
+    "payload_bytes": 7,
+    "write": "HidD_SetFeature(handle, buf, 8) after Sleep(16) - FUN_0043e410",
+    "read_answer": {
+      "function": "FUN_0043fcb0",
+      "call": "DeviceIoControl(handle, 0xB0192, buf, 8, buf, 8, &returned, &overlapped) then GetOverlappedResult(..., TRUE); buf[0] = 0x07",
+      "ioctl": "0xB0192 = IOCTL_HID_GET_FEATURE = CTL_CODE(FILE_DEVICE_KEYBOARD, 100, METHOD_OUT_DIRECT, FILE_ANY_ACCESS)",
+      "ioctl_note": "the same request as hidapi get_feature_report(report_id=7, 8) on Windows; IOCTL_HID_GET_INPUT_REPORT is HID_OUT_CTL_CODE(104) = 0xB01A2",
+      "buffer": "always 8 bytes, even for the version query"
+    },
+    "output_reports_65_bytes": "rejected by the K521 collection (measured: error 0x57); they are family-A commands (00 88 / 00 89 / 00 8B / 00 8D / 00 8E / 00 F0 / 00 F1)",
+    "caps": "feature and output report buffers are 8 bytes on the control collection; there is no input report"
+  },
+  "reports": {
+    "handshake": {
+      "packet": "07 F0 AA 00 00 00 00 00",
+      "function": "FUN_0040ecb0",
+      "flow": "SetFeature, then Sleep(100); for the 2.4G dongle two 65-byte writes BB AA 99 88 AA AA AA AA then BB AA 99 88 00 00 00 00 with Sleep(1600) (FUN_0043e610)"
+    },
+    "apply_mode": {
+      "packet": "07 F7 <mode-1> <colorindex> <direction> <speed-1> <brightness-1> <colorsel>",
+      "function": "FUN_0040ead0",
+      "flow": "SetFeature, then Sleep(100); family B only (dispatcher FUN_00426ae0 task 7)",
+      "fields": {
+        "byte2": "mode - 1 (measured: modes above 10 wrap around)",
+        "byte3": "t_light_data.colorindex (0..7) = the colour; the firmware looks it up in the palette group of the mode",
+        "byte4": "direction, raw value (FUN_0041eb90 writes 1 or 2 for family B; measured: 0/2 right to left, 1/3 left to right)",
+        "byte5": "speed - 1 (sliders 1..4; measured)",
+        "byte6": "brightness - 1 (sliders 1..4; measured: 0 = off)",
+        "byte7": "colour combo box selection, only written when the mode has attribute bit 0x100"
+      },
+      "static_variant": "when mode-1 == 3 (mode 4 'Often bright') the official builder copies colour_value into bytes 4, 5 and 7 (COLORREF 0x00BBGGRR: R, G, B); byte 6 stays brightness-1.  The firmware ignores those bytes and uses the index - measured.  A G byte of 0xFF starts an animated effect.",
+      "official_palette_click": "the palette buttons (control ids 0x54..0x5B, 0x5D..0x64, 0x66..0x6D -> FUN_0041ed40 / FUN_0041eeb0 / FUN_0041f020) write ONLY colorindex (record +0x20) and post task 7; colour_value (record +0x24) is never touched by them.  So the official software always sends 07 F7 03 <index> FF 00 <bright-1> 00 for a static colour (default colour_value 0xFF = red).  The colourful check box (id 0x71 -> FUN_0041f190) sets the colourful flag (+0x1C) and resets colour_value to 0xFF when it is unchecked; the flag itself is not part of the packet - 'colourful' is simply palette index 0..2 of a group.",
+      "record_layout": "t_light_data row in memory: +0x10 brightness, +0x14 speed, +0x18 direction, +0x1C colorful, +0x20 colorindex, +0x24 color_value, +0x28 config_func, +0x2C reserved (bound in FUN_00405af0)",
+      "defaults": "brightness 4, speed 3, direction 0, colorful 1, colorindex 0, color_value 0xFF (FUN_0041d490)"
+    },
+    "version_query": {
+      "packet": "07 FD 00 00 00 00 00 00",
+      "function": "FUN_0043e6f0",
+      "flow": "Sleep(16), SetFeature, Sleep(16), GET_FEATURE(8); repeated once after Sleep(16) when answer[0] != 0x07",
+      "answer": "07 vH vL ...   version = (answer[1] << 8) | answer[2]"
+    },
+    "slot_table_query": {
+      "packet": "07 FB 01 00 00 00 00 00",
+      "function": "FUN_0043e530",
+      "flow": "SetFeature once, then 4 x [Sleep(16) + GET_FEATURE(8)]; payload bytes 1..7 of the four answers = 28 slot bytes",
+      "meaning": "onboard macro / layer slot table (task 6 -> FUN_0040ddc0 keeps it in sync); NOT a lighting capability list (measured: empty on the test unit)"
+    },
+    "macro_slot_define": {
+      "packet": "07 FA 01 <slot> <macro> 01 <count> 01",
+      "function": "FUN_0040e280",
+      "note": "onboard macro download; not used by K521 Nexus RGB"
+    },
+    "macro_slot_download": {
+      "packets": "28 feature reports: 07 F1 d0..d5, then 27 x 07 00 d0..d5  (168 bytes)",
+      "function": "FUN_0040e390"
+    },
+    "music_level": {
+      "packet": "07 45 67 23 89 <fore> <back> <brightness 0..255>",
+      "function": "FUN_0040ede0",
+      "note": "live level feed for keyboards with an onboard music mode; the K521 firmware has no such mode"
+    },
+    "base_activation_family_a": {
+      "packet": "07 FF FF <mode-1> <brightness> <speed> 00 <dirsel>",
+      "function": "FUN_0041fd80",
+      "note": "family A only (device_type < 200); never sent to the K521"
+    },
+    "family_a_output_reports": {
+      "00 88 00 <mode>": "select mode (FUN_0041e2e0)",
+      "00 89 00 <flags> <c0> <c1> <c2>": "flags = direction bits << 4 | colorful 0x40 | speed & 0x0F; brightness and colour bytes (FUN_0041e2e0)",
+      "00 8B 3C <offset> <rgba x 15>": "per-key table, 7 x 60 + 20 = 440 bytes = 110 LEDs (FUN_00427b10, task 8)",
+      "00 FF FE AA FF": "leave software mode (FUN_00426ea0, task 10, family A)",
+      "note": "rejected by the K521 collection - the reason the v1.0.x mode buttons did nothing"
+    },
+    "wireless_handshake": {
+      "packets": "65-byte output reports BB AA 99 88 AA AA AA AA ... then BB AA 99 88 00 00 00 00 ...",
+      "function": "FUN_0043e610",
+      "note": "PID 0x7FFF dongle; untested"
+    }
+  },
+  "custom_layout_channel": {
+    "question": "how is the stored picture of mode 9 (Sweet Colors (10Blue 90Red)) painted, and can the K521 do it?",
+    "official_software": {
+      "second_handle": "FUN_0043e840 opens the HID collection whose path contains '&MI_03' (usage FF01:01) into this+0x24 - besides the control collection on MI_01 (this+0x1C).  Every 65-byte output report goes to that second handle (FUN_0043e260: WriteFile of 65 bytes).",
+      "k521": "the K521 has no interface MI_03; its vendor collections are FF01:01 (8-byte reports) and FF00:01 (Col03) on MI_01.  So the official software has no way to paint keys on a K521 - which is why it hides mode 9's painting.",
+      "manual": "the K521 manual documents only the light button (mode toggle), FN+PGUP/PGDN brightness and FN+/- breathing speed - no onboard custom per-key recording"
+    },
+    "formats": {
+      "A_table_00_8B": "FUN_00427b10 (task 8): 7 x [00 8B 3C <offL> <offH> <60 bytes>] + [00 8B 14 <offL> <offH> <20 bytes>] = 440 bytes = 110 LEDs x (R, G, B, FF), offset = i * 0x3C, Sleep(1) between the chunks",
+      "B_frame_00_F1": "FUN_004263f0: [00 F0 F4 01] once (unlock), then 5 x [00 F1 3C <offL> <offH> <60 bytes>] + [00 F1 1E <offL> <offH> <30 bytes>] = 330 bytes = 110 LEDs x (R, G, B)",
+      "C_animated_00_8E": "FUN_00421870: 00 8E animated layers - not used by the app",
+      "led_index": "light_index of layouts/kb-k600t.xml: row + 6 * col, 0..109"
+    },
+    "status": "RESOLVED on hardware (probe report 2, 2026-12-26): the second vendor collection FF00:01 has no output report, so the per-key frames cannot be sent to a K521 - the stored pictures of mode 9 can only be picked (8 pictures by colour index), never painted.  The v1.3.0 test 'Repaint stored layout' and the console flag --channel were removed in v1.4.0.",
+    "not_lighting": "vhidflt.sys in the driver folder is a key-interception filter (IOCTL_HIDUSBFLT_*, device root\\vhidev) and has nothing to do with lighting"
+  },
+  "family_dispatch": {
+    "function": "FUN_00426ae0",
+    "key": "device_type from config.xml",
+    "family_A": "type < 200: modes via 00 88 / 00 89, per-key tables via 00 8B, base activation 07 FF FF enabled",
+    "family_B": "200..299: modes via 07 F7, base activation skipped, slot query 07 FB 01 enabled - K521 = 201",
+    "family_C": ">= 300: other products"
+  },
+  "light_modes": {
+    "layout_file": "layouts/kb-k600t.xml (official UI)",
+    "enabled_for_k521_in_official_ui": {
+      "1": {
+        "name": "Horse racing",
+        "attribute": "0x3 (brightness + speed)",
+        "language_id": 508
+      },
+      "3": {
+        "name": "Three color",
+        "attribute": "0x41 (brightness + palette group 1)",
+        "language_id": 504,
+        "palette_group": 1
+      },
+      "4": {
+        "name": "Often bright (static)",
+        "attribute": "0x81 (brightness + palette group 2)",
+        "language_id": 505,
+        "palette_group": 2
+      },
+      "5": {
+        "name": "Breathing",
+        "attribute": "0x1003 (brightness + speed + palette group 3)",
+        "language_id": 506,
+        "palette_group": 3
+      },
+      "6": {
+        "name": "Spectroscopy",
+        "attribute": "0x3 (brightness + speed)",
+        "language_id": 507
+      }
+    },
+    "found_on_hardware": {
+      "7": "Rainbow (byte 4 = 2 moving right to left, 1 no effect); mode 10 after it freezes the rainbow",
+      "8": "Action key (key press lights the key, different colour every press; the colour index is ignored)",
+      "9": "Sweet Colors (8 pictures stored in the keyboard, picked by the colour index)",
+      "10": "Pause (mode 10): freezes the current frame; after mode 7 the still rainbow"
+    },
+    "layout_attributes_of_the_hidden_modes": {
+      "source": "layouts/kb-k600t.xml, entries the official UI does not enable for the K521",
+      "8": "attribute 1 (brightness)",
+      "9": "attribute 2049 = 0x801 (brightness + bit 0x800)",
+      "note": "no palette bit on either mode, so the official UI offers no colour buttons for them; the picture of mode 9 comes from the second channel (see custom_layout_channel)"
+    },
+    "language_file_note": "the names in language/1033.lan for ids 503..519 (Comet, Voice control, Reaction, ...) describe other keyboards of the family; on this firmware mode 2 looks like mode 1 and modes above 10 wrap around",
+    "slider_ranges": "brightness and speed 1..4 (FUN_00429260; kb-k600t.xml brightness_max=\"4\"); defaults brightness 4 / speed 3. The firmware itself takes brightness byte 0..4 (five mechanical levels); v1.5.3 offers 1..5.",
+    "direction": "FUN_0041eb90: radio button 1 -> 1, radio button 2 -> 2 (family B); no K521 mode has the direction attribute, so the official UI never shows the control - measured on hardware, it works (Horse racing) and does nothing on Rainbow",
+    "palettes": {
+      "source": "CColorButton::SetColor in FUN_00429260, COLORREF converted to RGB",
+      "group_1_three_color": [
+        null,
+        null,
+        null,
+        [
+          255,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          0
+        ],
+        [
+          255,
+          0,
+          255
+        ],
+        [
+          0,
+          255,
+          255
+        ],
+        [
+          255,
+          255,
+          255
+        ]
+      ],
+      "group_2_static": [
+        [
+          255,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          0
+        ],
+        [
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          255,
+          255
+        ],
+        [
+          0,
+          255,
+          0
+        ],
+        [
+          255,
+          0,
+          255
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0
+        ]
+      ],
+      "group_3_breathing": [
+        null,
+        [
+          255,
+          255,
+          0
+        ],
+        [
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          255,
+          255
+        ],
+        [
+          0,
+          255,
+          0
+        ],
+        [
+          255,
+          0,
+          255
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          0,
+          0
+        ]
+      ],
+      "null_meaning": "'colorful' button - the firmware's own rainbow variant (measured for breathing index 0)"
+    },
+    "default_colour_value": "0x000000FF (COLORREF red)"
+  },
+  "official_ui_data_model": {
+    "table": "t_light_data",
+    "columns": [
+      "light_id",
+      "profile",
+      "name",
+      "mode",
+      "brightness",
+      "speed",
+      "direction",
+      "colorful",
+      "colorindex",
+      "color_value",
+      "config_func",
+      "reserved",
+      "status"
+    ],
+    "config_func_attribute_bits": {
+      "0x1": "brightness",
+      "0x2": "speed",
+      "0x4": "direction (variant)",
+      "0x8": "direction",
+      "0x10": "RGB",
+      "0x20": "colour + colorful",
+      "0x40": "palette group 1",
+      "0x80": "palette group 2",
+      "0x100": "per-key colour",
+      "0x200": "music",
+      "0x400": "animated layer",
+      "0x1000": "palette group 3"
+    },
+    "control_ids": {
+      "0x4B": "brightness slider",
+      "0x4D": "speed slider",
+      "0x4F/0x50": "direction radio buttons",
+      "0x54..0x5B": "palette group 1 buttons",
+      "0x5D..0x64": "palette group 2 buttons",
+      "0x66..0x6D": "palette group 3 buttons",
+      "0x71": "colourful check box",
+      "0x78..": "RGB sliders (modes with attribute 0x10 - none on the K521)"
+    },
+    "light_index": "row + 6 * col (6-row column-major matrix, layouts/kb-k600t.xml); key '+' = 110 exceeds the 110-LED upload range",
+    "lightlayer_db": "db/lightlayer_v1.data: SQLite t_light_frames, 371076 rows, 19 presets, 102 keys, up to 489 frames - frames for the 65-byte per-key channel, unused on the K521"
+  },
+  "limits_of_this_model": [
+    "no per-key colours: the control collection rejects 00 8B / 00 F1 65-byte output reports and the second vendor collection FF00:01 has no output report (both measured)",
+    "no live streamed effects, ambilight, audio reactive or reactive typing: same reason",
+    "no free RGB colour: the firmware takes every colour from its palette index (measured: RGB bytes in a packet are ignored; index 7 is plain red)",
+    "no fixed colour in Action key: the firmware ignores the colour index of mode 8 (measured)",
+    "no custom colours in Three color: the firmware shows red, blue and green only; the index just rotates them (measured)",
+    "no direction on Rainbow: the colours move right to left whatever byte 4 contains (measured)",
+    "no music mode: the firmware has no such mode; 07 45 67 23 89 would have nothing to drive",
+    "exactly ten effects (1..10); mode numbers above 10 wrap around"
+  ],
+  "corrections_to_older_notes": [
+    "v1.0.x: 0xB0192 is IOCTL_HID_GET_FEATURE (not GET_INPUT_REPORT / SET_OUTPUT_REPORT)",
+    "v1.0.x: the answer buffer is always 8 bytes (not 64)",
+    "v1.0.x: 07 F7 byte 4 = direction, byte 5 = speed-1, byte 6 = brightness-1 (v1.0.x sent brightness 0 = off)",
+    "v1.1.0: the slot table answers are macro/layer slots, not a lighting capability list",
+    "v1.1.0: static colours are NOT taken from the RGB bytes - the firmware uses the palette index; the custom RGB picker of v1.1.0 could never work",
+    "v1.1.0: Comet / mode 2 does not switch the light off (that was the brightness-0 bug); it looks like Horse racing",
+    "v1.1.0: modes 7, 8, 9, 10 exist (Rainbow, Action key, 10Blue 90Red (Sweet Colors), Off) and the language-file names for ids 503..519 do not describe this firmware",
+    "v1.2.0: Rainbow had the direction switch - it does nothing on this firmware; v1.3.0 removes it for Rainbow",
+    "v1.2.0: Three color showed the 8 official buttons; 5 of them are duplicates on this firmware; v1.3.0 shows the three colour orders instead",
+    "v1.3.0: hiddesc.lengths always adds the report id byte (Windows reserves it for devices without report ids too)",
+    "v1.3.0: Action key colour buttons (index 1-7) - the firmware ignores the index, removed in v1.4.0",
+    "v1.3.0: 'Repaint stored layout' / probe --channel - the K521 has no collection with an output report larger than 8 bytes, removed in v1.4.0",
+    "v1.4.0: the colour index of mode 9 selects 8 stored pictures (was thought to be a single fixed layout)",
+    "v1.4.0: Rainbow had no direction switch - byte 4 = 0 is the static rainbow the tester saw; v1.5.0 offers it as its own button plus a movement switch",
+    "v1.5.0: the static rainbow was thought to be byte 4 = 0 of mode 7 - the tester showed it is mode 10 (Off) sent after mode 7, which freezes the rainbow; v1.5.1 sends the pair",
+    "v1.5.3: Pause (mode 10) had attr 0x0 so its brightness slider was greyed out - the freeze packet now carries the brightness byte; the static rainbow freeze gap grew 150 ms -> 500 ms; brightness gained the fifth level (byte 4, the keyboard's mechanical max). Whether the firmware applies the brightness byte to a frozen frame is open - Workshop test \"Frozen rainbow brightness\".",
+    "v1.5.5: the static rainbow sent byte 4 = 0 in its mode 7 packet and the brightness never applied - probe 5 candidate B showed byte 4 = 2 + the brightness byte on the mode 7 packet is what the frozen rainbow takes; the Pause button now re-sends the frozen mode on brightness changes; rainbow colour index measured useless (all 8 move); brightness byte 4 on static = Horse racing, not max.",
+    "v1.5.6: brightness level 5 relabelled \"max (horse racing)\" - probe 6 measured byte 4 = Horse racing at max on every mode; the Static rainbow button gained the eight colour-variant buttons (the index travels in both packets of the pair); the frozen rainbow's random palette and the useless mechanical brightness shortcut are documented (Workshop test \"Static rainbow palettes\").",
+    "v1.5.7: brightness slider back to 4 levels (byte 4 = Horse racing at max on every mode, useless in the app); the Rainbow and Static rainbow buttons lost their colour-variant buttons (the index does nothing, probe 5); new exhaustive discovery probe: K521_Probe.exe --full (~19k packets: every mode byte 0..255, every index/dir/speed/bright/sel byte 0..255 on modes 1..12, the mode 4 RGB bytes, a mode x bright x speed grid, and the freeze of every mode).",
+    "v1.5.8: probe 7 (2026-12-28) confirmed every v1.5.7 fact and found nothing new; the tester then measured that the SPEED byte picks the frozen rainbow palette (deterministic per speed) - the Static rainbow buttons are now the four frozen palettes (speed 1-4) instead of a speed slider, mode 9 is renamed Sweet Colors, and the --full probe gained phase 6 (freeze the rainbow per speed byte 0..15). New Sweet Colors patterns are NOT possible: the eight pictures are fixed in the firmware and the keyboard has no paint channel (measured)."
+  ],
+  "function_index": {
+    "FUN_00405af0": "write a t_light_data row back to the DB (binds record +0x10..+0x2C)",
+    "FUN_00405e30": "read a t_light_data row (profile, mode) into a record",
+    "FUN_0040ead0": "build + send 07 F7 apply mode",
+    "FUN_0040ecb0": "handshake 07 F0 AA / wireless variant",
+    "FUN_0040ddc0": "slot table sync (task 6)",
+    "FUN_0040e280": "macro slot define 07 FA 01",
+    "FUN_0040e390": "macro slot download (28 x 07 F1 / 07 00)",
+    "FUN_0040ede0": "music level 07 45 67 23 89",
+    "FUN_0041d490": "defaults: brightness 4, speed 3, direction 0, colorful 1, colorindex 0, color_value 0xFF",
+    "FUN_0041e150": "RGB slider handler (writes colour_value)",
+    "FUN_0041e2e0": "family A: 00 88 / 00 89 output reports",
+    "FUN_0041e890": "brightness slider handler",
+    "FUN_0041ea10": "speed slider handler",
+    "FUN_0041eb90": "direction radio handler (1 or 2 for family B)",
+    "FUN_0041ed40": "palette group 1 click: writes colorindex only",
+    "FUN_0041eeb0": "palette group 2 click: writes colorindex only",
+    "FUN_0041f020": "palette group 3 click: writes colorindex only",
+    "FUN_0041f190": "colourful check box handler",
+    "FUN_0041fd80": "family A base activation 07 FF FF",
+    "FUN_004248f6": "command dispatcher: control id -> handler",
+    "FUN_00426ae0": "command dispatcher (family by device_type)",
+    "FUN_00426ea0": "task 10: leave software mode (family A) / handshake (family B)",
+    "FUN_00421870": "00 8E animated layer upload (65-byte reports, not used by the app)",
+    "FUN_004263f0": "00 F0 F4 01 unlock + 00 F1 frame chunks (110 LEDs x RGB)",
+    "FUN_00427b10": "task 8: 00 8B per-key table (family A)",
+    "FUN_00429260": "lighting page init: sliders, palette buttons (CColorButton::SetColor)",
+    "FUN_0043e260": "65-byte output report: WriteFile(handle2, buf, 65)",
+    "FUN_0043e410": "Sleep(16) + HidD_SetFeature(8)",
+    "FUN_0043e530": "slot table query 07 FB 01 + 4 reads",
+    "FUN_0043e610": "wireless handshake (65-byte writes)",
+    "FUN_0043e6f0": "version query 07 FD",
+    "FUN_0043e840": "HID enumeration / open: keep FF01:01 on MI_01 (control) and FF01:01 on MI_03 (per-key frames)",
+    "FUN_0043ec20": "current HID handle",
+    "FUN_0043f440": "device error handler",
+    "FUN_0043fcb0": "read answer: DeviceIoControl(0xB0192, buf, 8, buf, 8)"
+  }
+}

@@ -1,0 +1,19 @@
+# K521 Nexus RGB - dependencies
+# (Windows: BUILD_WINDOWS.bat installs these automatically)
+
+# HID transport - MUST be the "hidapi" distribution (compiled Cython bindings;
+# the importable module is `hid`).
+# WARNING: "pip install hid" is a DIFFERENT package (pure Python, loads an
+# external hidapi.dll at runtime, breaks PyInstaller builds and uses another
+# API). Never install it - BUILD_WINDOWS.bat removes it automatically.
+hidapi>=0.14.0.post4
+
+customtkinter>=5.2.2   # modern dark UI (pulls in darkdetect + Pillow)
+
+# build only (BUILD_WINDOWS.bat installs it):
+#   pyinstaller>=6.0
+#
+# Not needed since v1.1.0: the K521 has no frame channel (8-byte control
+# reports only), so the live software effects are no longer part of the app.
+# The old modules kept in app/core (effects, audio, ambilight, input_hook)
+# would need: numpy, mss, soundcard, pynput

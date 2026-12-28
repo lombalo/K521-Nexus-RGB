@@ -1,0 +1,18 @@
+{
+ "painted": {},
+ "software_effect": "breathing",
+ "color1": [
+  255,
+  120,
+  20
+ ],
+ "color2": [
+  255,
+  30,
+  60
+ ],
+ "speed": 2,
+ "brightness": 4,
+ "channel": "frame",
+ "name": "Sunset Static"
+}
