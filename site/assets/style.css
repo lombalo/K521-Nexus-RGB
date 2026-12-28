@@ -12,3 +12,12 @@ footer{border-top:1px solid var(--line);padding-block:25px 35px;margin-top:42px;
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
 html[lang="fa"] .hero-copy>p{line-height:1.85}html[lang="fa"] h3,html[lang="fa"] .kicker,html[lang="fa"] .brand{letter-spacing:normal}
+.themes{min-width:0}
+.themes img{aspect-ratio:3/2;display:block;object-fit:contain;touch-action:pan-y}
+.themes .image-frame{border-radius:15px}
+.theme-bar{display:flex;align-items:center;gap:3px;margin-top:12px}
+.theme-bar strong{margin-right:auto;font-size:14px;color:#fff}
+.theme-bar button{border:0;background:none;color:white;width:32px;height:36px;cursor:pointer;padding:0}
+.theme-bar [data-file]:after{content:"";display:block;background:var(--tone);width:16px;height:16px;margin:auto;border-radius:50%}
+.theme-bar [aria-pressed=true]:after,.theme-bar button:hover:after{outline:2px solid white;outline-offset:3px}
+@media(max-width:440px){.theme-bar button{width:25px}.theme-bar strong{font-size:12px}.theme-bar{gap:1px}}

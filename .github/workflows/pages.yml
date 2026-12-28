@@ -10,6 +10,10 @@ on:
       - '.github/workflows/pages.yml'
       - '.github/scripts/prepare_fa_font.py'
       - '.github/scripts/check_fa_font.py'
+  workflow_run:
+    workflows: ["Update app screenshots"]
+    types: [completed]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -23,19 +27,22 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
       - uses: actions/configure-pages@v5
       - name: Prepare static site
         run: |
           mkdir -p _site/assets
           cp -a site/. _site/
           cp app/assets/icon.png _site/assets/
-          cp docs/screenshots/{lighting,workshop,profiles}.png _site/assets/
+          cp docs/screenshots/{lighting,workshop,profiles,carbon,emerald,violet,glass,warm}.png _site/assets/
           test -s _site/index.html
           test -s _site/fa/index.html
           test -s _site/assets/hero.webp
@@ -48,3 +55,16 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published carousel and screenshots
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for locale in "" "fa/"; do
+            curl -fsSL --retry 3 "${URL%/}/${locale}?rev=$GITHUB_SHA" -o page.html
+            grep -q 'class="themes"' page.html
+            test "$(grep -o 'data-file=' page.html | wc -l)" -eq 6
+          done
+          for file in lighting carbon violet emerald glass warm; do
+            curl -fsSL --retry 3 "${URL%/}/assets/$file.png?rev=$GITHUB_SHA" -o live.png
+            cmp live.png "_site/assets/$file.png"
+          done
