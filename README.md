@@ -74,18 +74,18 @@ Raw HID packets, hardware diagnostics, guided probe, full packet logs and automa
 ## Gallery
 
 <div align="center">
-<img src="docs/screenshots/readme/lighting-3a16e0435ed7.png" width="100%" alt="K521 Nexus RGB — Lighting page">
+<img src="docs/screenshots/readme/lighting-8c892d3f025a.png" width="100%" alt="K521 Nexus RGB — Lighting page">
 <p><b>Lighting</b> · Your keyboard, effects and controls in one place.</p>
 </div>
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/screenshots/readme/workshop-30b34c8e8179.png" width="100%" alt="Protocol Workshop"><br><b>Protocol Workshop</b></td>
-<td width="50%" align="center"><img src="docs/screenshots/readme/light-theme-60b8241214bc.png" width="100%" alt="Light theme"><br><b>Light theme</b></td>
+<td width="50%" align="center"><img src="docs/screenshots/readme/workshop-d0ae40fbed64.png" width="100%" alt="Protocol Workshop"><br><b>Protocol Workshop</b></td>
+<td width="50%" align="center"><img src="docs/screenshots/readme/light-theme-bed33f156a03.png" width="100%" alt="Light theme"><br><b>Light theme</b></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/readme/diagnostics-95c6e451c771.png" width="100%" alt="Diagnostics"><br><b>Diagnostics</b></td>
-<td align="center"><img src="docs/screenshots/readme/profiles-12bdb0c62eea.png" width="100%" alt="Profiles"><br><b>Profiles</b></td>
+<td align="center"><img src="docs/screenshots/readme/diagnostics-58d0194afbef.png" width="100%" alt="Diagnostics"><br><b>Diagnostics</b></td>
+<td align="center"><img src="docs/screenshots/readme/profiles-45525d90c414.png" width="100%" alt="Profiles"><br><b>Profiles</b></td>
 </tr>
 </table>
 

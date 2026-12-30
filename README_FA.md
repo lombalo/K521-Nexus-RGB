@@ -80,18 +80,18 @@
 ## تصاویر محیط برنامه
 
 <div align="center">
-<img src="docs/screenshots/readme/lighting-3a16e0435ed7.png" width="100%" alt="صفحه نورپردازی">
+<img src="docs/screenshots/readme/lighting-8c892d3f025a.png" width="100%" alt="صفحه نورپردازی">
 <p><b>نورپردازی</b> · همهٔ افکت‌ها و تنظیمات در یک محیط.</p>
 </div>
 
 <table dir="rtl">
 <tr>
-<td width="50%" align="center"><img src="docs/screenshots/readme/workshop-30b34c8e8179.png" width="100%" alt="کارگاه پروتکل"><br><b>کارگاه پروتکل</b></td>
-<td width="50%" align="center"><img src="docs/screenshots/readme/light-theme-60b8241214bc.png" width="100%" alt="پوسته روشن"><br><b>پوستهٔ روشن</b></td>
+<td width="50%" align="center"><img src="docs/screenshots/readme/workshop-d0ae40fbed64.png" width="100%" alt="کارگاه پروتکل"><br><b>کارگاه پروتکل</b></td>
+<td width="50%" align="center"><img src="docs/screenshots/readme/light-theme-bed33f156a03.png" width="100%" alt="پوسته روشن"><br><b>پوستهٔ روشن</b></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/readme/diagnostics-95c6e451c771.png" width="100%" alt="تشخیص خطا"><br><b>تشخیص خطا</b></td>
-<td align="center"><img src="docs/screenshots/readme/profiles-12bdb0c62eea.png" width="100%" alt="پروفایل‌ها"><br><b>پروفایل‌ها</b></td>
+<td align="center"><img src="docs/screenshots/readme/diagnostics-58d0194afbef.png" width="100%" alt="تشخیص خطا"><br><b>تشخیص خطا</b></td>
+<td align="center"><img src="docs/screenshots/readme/profiles-45525d90c414.png" width="100%" alt="پروفایل‌ها"><br><b>پروفایل‌ها</b></td>
 </tr>
 </table>
 
