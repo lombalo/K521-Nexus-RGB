@@ -33,7 +33,7 @@ from ..core.device import (K521Device, MockDevice, DeviceError, backend_info,
 from ..core import hiddesc, updater as U
 from .widgets import (SliderRow, StripeButton, rgb_to_hex, error_box,
                       GlassCard, AuroraScroll, AuroraPanel, ModeSurface, ModeButton, chip_title,
-                      RECORDED, secondary_button)
+                      ProfileList, RECORDED, secondary_button)
 from . import theme as T
 from .theme import separator_glow, caps, apply_window_chrome
 
@@ -170,6 +170,7 @@ class App(ctk.CTk):
         self._staged_update = None
         self._update_widgets = None
         self._closing_for_update = False
+        self._conn_status = ("scanning", "Searching for K521", "WARN")
 
         # lazily-built page widgets (Diagnostics page builds its logbox)
         self.logbox = None
@@ -250,10 +251,22 @@ class App(ctk.CTk):
             command=self.cancel_test, state="disabled")
         self.cancel_btn.pack(fill="x", padx=10, pady=(6, 4))
 
-        self.conn_label = ctk.CTkLabel(side, text="Device: scanning...", wraplength=145,
-                                       font=T.F_SMALL, text_color=T.WARN,
-                                       justify="left")
-        self.conn_label.pack(side="bottom", pady=(0, 10), padx=14, anchor="w")
+        self.conn_box = ctk.CTkFrame(side, fg_color=T.GLASS_2, corner_radius=10,
+                                     border_width=0)
+        self.conn_box.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
+        self.conn_dot = ctk.CTkLabel(self.conn_box, text="●", width=16,
+                                     font=T.F_SMALL, text_color=T.WARN)
+        self.conn_dot.pack(side="left", padx=(10, 0), pady=8)
+        conn_text = ctk.CTkFrame(self.conn_box, fg_color="transparent")
+        conn_text.pack(side="left", fill="x", expand=True)
+        self.conn_label = ctk.CTkLabel(conn_text, text="Device: scanning...",
+                                       font=T.F_SMALL, text_color=T.WARN, anchor="w")
+        self.conn_label.pack(fill="x")
+        self.conn_detail = ctk.CTkLabel(conn_text, text="Searching for K521",
+                                        font=T.F_SMALL, text_color=T.TEXT_DIM,
+                                        anchor="w", justify="left", wraplength=125)
+        self.conn_detail.pack(fill="x")
+        self._apply_connection_status()
         self.theme_menu = ctk.CTkOptionMenu(
             side, values=T.theme_names(), command=self.change_theme,
             width=150, height=32, corner_radius=8, font=T.F_SMALL,
@@ -272,6 +285,25 @@ class App(ctk.CTk):
             b.configure(fg_color=T.SEL if active else "transparent",
                         hover_color=T.SEL_HOVER if active else T.GLASS_2,
                         text_color=T.ACCENT if active else T.TEXT_SOFT)
+
+    def _set_connection_status(self, state, detail="", color="WARN"):
+        """Update the compact sidebar device pill and remember its state."""
+        detail = str(detail)
+        if len(detail) > 48:
+            detail = detail[:45] + "…"
+        self._conn_status = (state, detail, color)
+        self._apply_connection_status()
+
+    def _apply_connection_status(self):
+        state, detail, color = self._conn_status
+        ink = getattr(T, color, T.TEXT_DIM)
+        if hasattr(self, "conn_label"):
+            self.conn_label.configure(text=state, text_color=ink)
+        if hasattr(self, "conn_detail"):
+            self.conn_detail.configure(
+                text=detail, text_color=T.TEXT_DIM if color == "OK" else ink)
+        if hasattr(self, "conn_dot"):
+            self.conn_dot.configure(text_color=ink)
 
     # ------------------------------------------------------------ main area
     def _build_main_area(self):
@@ -371,8 +403,13 @@ class App(ctk.CTk):
                                   insertbackground=T.LOG_FG)
         plist = getattr(self, "profile_list", None)
         if plist is not None and plist.winfo_exists():
-            plist.configure(bg=T.LOG_BG, fg=T.TEXT_SOFT,
-                            selectbackground=T.LIST_SELECT)
+            plist.refresh_theme()
+        result = getattr(self, "query_result", None)
+        if result is not None and result.winfo_exists():
+            result.configure(text_color=(
+                T.TEXT_DIM if result.cget("text") == "(results appear here)"
+                else T.TEXT_SOFT))
+        self._apply_connection_status()
 
     # ---------------------------------------------------------------- pages
     def show_page(self, key):
@@ -474,8 +511,18 @@ class App(ctk.CTk):
         self.palette_buttons = []
         if not entries:
             self.palette = 0                 # nothing to pick: send index 0
-            self.color_box.pack_forget()
             self.color_hint = None
+            note = m.get("note")
+            if note:
+                self.color_box.pack(fill="x", padx=14, pady=(8, 2),
+                                    before=self.actions_row)
+                note_lbl = ctk.CTkLabel(self.color_box, text=note,
+                                        text_color=T.TEXT_DIM, justify="left",
+                                        anchor="w")
+                note_lbl.pack(fill="x", padx=4)
+                self._auto_wrap(self.color_box, note_lbl, padx=4)
+            else:
+                self.color_box.pack_forget()
             return
         self.color_box.pack(fill="x", padx=14, pady=(8, 2), before=self.actions_row)
         if self.palette not in [i for i, _rgb in entries]:
@@ -744,9 +791,10 @@ class App(ctk.CTk):
         page.grid_columnconfigure(0, weight=1)
         self.workshop_log = []            # (label, packet) pairs of the last sweep
 
-        intro = GlassCard(page)
+        intro = GlassCard(page, accent=True)
         intro.grid(row=0, column=0, padx=10, pady=10, sticky="we")
-        chip_title(intro, caps("Protocol Workshop")).pack(anchor="w", padx=14, pady=(12, 2))
+        chip_title(intro, caps("Protocol Workshop"), color=T.ACCENT).pack(
+            anchor="w", padx=14, pady=(12, 2))
         intro_lbl = ctk.CTkLabel(intro, text=(
             "Watch the keyboard during each test. See Diagnostics for results."),
             text_color=T.TEXT_DIM, justify="left")
@@ -762,11 +810,15 @@ class App(ctk.CTk):
             ("Answer path test", self._wk_answer_path),
             ("Re-send handshake (07 F0 AA)", self._wk_handshake),
             ("65-byte output report test", self._wk_output_test)])
-        self.query_result = ctk.CTkLabel(q, text="(results appear here)",
+        result_box = ctk.CTkFrame(q, fg_color=T.LOG_BG, corner_radius=8,
+                                  border_width=1, border_color=T.BORDER)
+        result_box.pack(fill="x", padx=14, pady=(0, 10))
+        self.query_result = ctk.CTkLabel(result_box, text="(results appear here)",
                                          font=T.F_MONO,
                                          justify="left", anchor="w",
                                          text_color=T.TEXT_DIM)
-        self.query_result.pack(fill="x", padx=14, pady=(0, 10))
+        self.query_result.pack(fill="x", padx=10, pady=8)
+        self._auto_wrap(result_box, self.query_result)
 
         t = GlassCard(page)
         t.grid(row=2, column=0, padx=10, pady=(0, 10), sticky="we")
@@ -1071,42 +1123,100 @@ class App(ctk.CTk):
     # PROFILES PAGE
     # =====================================================================
     def _page_profiles(self):
-        page = AuroraPanel(self.content)
+        page = AuroraScroll(self.content,
+                            scrollbar_button_color=T.BORDER_HI,
+                            scrollbar_button_hover_color=T.ACCENT_DIM)
         self.pages["profiles"] = page
-        card = GlassCard(page)
-        card.pack(fill="both", expand=True, padx=10, pady=10)
-        chip_title(card, caps("Profiles")).pack(
+        page.grid_columnconfigure(0, weight=1)
+
+        header = GlassCard(page, accent=True)
+        header.grid(row=0, column=0, padx=10, pady=(10, 8), sticky="ew")
+        chip_title(header, caps("Profiles")).pack(
             anchor="w", padx=14, pady=(12, 4))
-        ctk.CTkLabel(card, text="A profile stores the mode, brightness, speed and colour.",
-                     text_color=T.TEXT_DIM).pack(anchor="w", padx=14)
+        desc = ctk.CTkLabel(
+            header,
+            text="Choose a saved lighting setup, or save the current mode, "
+                 "brightness, speed and colour as a new profile.",
+            text_color=T.TEXT_DIM, justify="left")
+        desc.pack(anchor="w", padx=14, pady=(0, 12))
+        self._auto_wrap(header, desc)
 
-        btns = ctk.CTkFrame(card, fg_color="transparent")
-        btns.pack(fill="x", padx=14, pady=8)
-        ctk.CTkButton(btns, text="Save current as...", width=140, fg_color=T.PRIMARY,
-                      hover_color=T.PRIMARY_HOVER, command=self._profile_save).pack(
-                          side="left", padx=4)
-        secondary_button(btns, text="Load selected", width=120, command=self._profile_load).pack(
-                          side="left", padx=4)
-        ctk.CTkButton(btns, text="Delete selected", width=120, fg_color=T.DANGER,
-                      hover_color=T.DANGER_HOVER, text_color=T.DANGER_TEXT, command=self._profile_delete).pack(
-                          side="left", padx=4)
-        secondary_button(btns, text="Export...", width=100, command=self._profile_export).pack(
-                          side="left", padx=4)
-        secondary_button(btns, text="Import...", width=100, command=self._profile_import).pack(
-                          side="left", padx=4)
+        actions = GlassCard(page)
+        actions.grid(row=1, column=0, padx=10, pady=(0, 10), sticky="ew")
+        chip_title(actions, caps("Profile actions"), small=True).pack(
+            anchor="w", padx=14, pady=(10, 2))
+        btns = ctk.CTkFrame(actions, fg_color="transparent")
+        btns.pack(fill="x", padx=10, pady=(4, 10))
+        for col in range(3):
+            btns.grid_columnconfigure(col, weight=1, uniform="profile_action")
+        save = ctk.CTkButton(btns, text="Save current as...", height=34,
+                             corner_radius=10, font=T.F_BUTTON,
+                             fg_color=T.PRIMARY, hover_color=T.PRIMARY_HOVER,
+                             command=self._profile_save)
+        load = secondary_button(btns, text="Load selected", height=34,
+                                corner_radius=10, command=self._profile_load)
+        delete = ctk.CTkButton(btns, text="Delete selected", height=34,
+                               corner_radius=10, font=T.F_BUTTON,
+                               fg_color=T.DANGER, hover_color=T.DANGER_HOVER,
+                               text_color=T.DANGER_TEXT,
+                               command=self._profile_delete)
+        export = secondary_button(btns, text="Export...", height=34,
+                                  corner_radius=10, command=self._profile_export)
+        imp = secondary_button(btns, text="Import...", height=34,
+                               corner_radius=10, command=self._profile_import)
+        save.grid(row=0, column=0, padx=4, pady=3, sticky="ew")
+        load.grid(row=0, column=1, padx=4, pady=3, sticky="ew")
+        delete.grid(row=0, column=2, padx=4, pady=3, sticky="ew")
+        export.grid(row=1, column=0, padx=4, pady=3, sticky="ew")
+        imp.grid(row=1, column=1, columnspan=2, padx=4, pady=3, sticky="ew")
 
-        self.profile_list = tk.Listbox(card, bg=T.LOG_BG, fg=T.TEXT_SOFT,
-                                       selectbackground=T.LIST_SELECT, relief="flat",
-                                       highlightthickness=0, borderwidth=0,
-                                       height=12, font=T.F_SMALL)
-        self.profile_list.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+        self.profile_list = ProfileList(page)
+        self.profile_list.grid(row=2, column=0, padx=10, pady=(0, 10), sticky="ew")
         self._refresh_profiles()
         page.refresh_bg()
 
+    def _profile_entry(self, name, data):
+        mode = int(data.get("mode", C.DEFAULT_MODE))
+        m = mode_info(mode)
+        brightness = max(C.BRIGHTNESS_MIN, min(
+            C.BRIGHTNESS_MAX, int(data.get("brightness", C.DEFAULT_BRIGHTNESS))))
+        speed = max(C.SPEED_MIN, min(
+            C.SPEED_MAX, int(data.get("speed", C.DEFAULT_SPEED))))
+        palette = int(data.get("palette", 0)) & 7
+        entries = palette_entries(m)
+        rgb = dict(entries).get(palette)
+        if not entries:
+            colors = []
+        elif is_stripes(rgb):
+            colors = [tuple(c) for c in rgb]
+        elif isinstance(rgb, (tuple, list)) and len(rgb) == 3:
+            colors = [tuple(max(0, min(255, int(v))) for v in rgb)]
+        elif rgb is None:
+            colors = [(34, 211, 238), (167, 139, 250), (236, 72, 153)]
+        else:
+            colors = [MODE_DOT.get(mode_key(m), "#8fa0bd")]
+        colour = color_name(rgb) if entries else "No colour option"
+        return {
+            "name": name,
+            "title": str(data.get("name") or name),
+            "subtitle": (f"{m['name']}  ·  Brightness {brightness}  ·  "
+                         f"Speed {speed}  ·  {colour}"),
+            "colors": colors,
+        }
+
     def _refresh_profiles(self):
-        self.profile_list.delete(0, "end")
+        entries = []
         for f in PR.list_profiles():
-            self.profile_list.insert("end", f[:-5])
+            name = f[:-5]
+            try:
+                data = PR.load_profile(name)
+                if not isinstance(data, dict):
+                    raise ValueError("not a profile object")
+                entries.append(self._profile_entry(name, data))
+            except Exception:
+                entries.append({"name": name, "title": name,
+                                "subtitle": "Could not read profile", "colors": []})
+        self.profile_list.set_profiles(entries)
 
     def _current_state(self):
         return {
@@ -1468,16 +1578,15 @@ class App(ctk.CTk):
             if dev is None:
                 dev = K521Device.find(wireless=True)
                 if dev is None:
-                    self.conn_label.configure(
-                        text="Device: not found\nConnect the K521 (1A2C:473F)",
-                        text_color=T.WARN)
+                    self._set_connection_status(
+                        "Device: not found", "Connect K521 (1A2C:473F)", "WARN")
                     self.device = None
                     self.set_status("Reconnect the keyboard in Diagnostics.")
                     return
             self._device_connected(dev, "wired K521" if dev.pid == C.PID_WIRED
                                    else "2.4G wireless (untested)")
         except DeviceError as e:
-            self.conn_label.configure(text=f"Device error: {e}", text_color=T.ERR)
+            self._set_connection_status("Device: error", str(e), "ERR")
             self._log(f"ERROR: {e}")
 
     def _device_connected(self, dev, label):
@@ -1492,7 +1601,7 @@ class App(ctk.CTk):
             dev.open()
         except DeviceError as e:
             self.device = None
-            self.conn_label.configure(text=f"Device error: {e}", text_color=T.ERR)
+            self._set_connection_status("Device: error", str(e), "ERR")
             self._log(f"ERROR: {e}")
             return
         self._log(f"HID opened {dev.vid:04X}:{dev.pid:04X} - {dev.describe_open()}; "
@@ -1508,10 +1617,8 @@ class App(ctk.CTk):
                 pass
             self.device = None
             self._log(f"ERROR: {e}")
-            self.conn_label.configure(
-                text="Device: NOT RESPONDING\nKeyboard found, but it refuses commands\n"
-                     "unplug and replug it, then Reconnect",
-                text_color=T.ERR)
+            self._set_connection_status(
+                "Device: no response", "Unplug/replug, then Reconnect", "ERR")
             self.set_status("Keyboard found but not responding - unplug and replug the "
                             "keyboard (or switch it to wired mode), close the official "
                             "software, then press Reconnect")
@@ -1540,8 +1647,10 @@ class App(ctk.CTk):
                       + (f"  ({used})" if used else "  (empty)"))
         except DeviceError as e:
             self._log(f"slot query failed: {e}")
-        self.conn_label.configure(text=f"Device: CONNECTED\n{label} (1A2C:{dev.pid:04X})",
-                                  text_color=T.OK)
+        short = "OFFLINE TEST" if self.mock else (
+            "WIRED" if dev.pid == C.PID_WIRED else "WIRELESS")
+        self._set_connection_status(
+            "Device: connected", f"{short} · 1A2C:{dev.pid:04X}", "OK")
         self.set_status("Connected - choose a light mode on the Lighting page")
 
     def _log_collections(self, dev):

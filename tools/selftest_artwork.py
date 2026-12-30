@@ -154,7 +154,7 @@ def gui_smoke():
                 app._update_checked(U.ReleaseInfo("v99.9.9", True))
                 assert "Update" in app.nav_buttons["about"].cget("text")
                 assert "v99.9.9" in app._update_message
-                app._update_checked(U.ReleaseInfo("v1.12.1", False))
+                app._update_checked(U.ReleaseInfo("v1.13.0", False))
                 assert "latest version" in app._update_message
                 assert not errors, errors
             finally:

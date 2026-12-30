@@ -89,6 +89,8 @@ _install_recorder()
 
 def secondary_button(master, **kwargs):
     """Keep neutral actions legible when switching between light and dark."""
+    kwargs.setdefault("border_width", 1)
+    kwargs.setdefault("border_color", T.BORDER)
     return ctk.CTkButton(master, fg_color=T.GLASS_2, hover_color=T.GLASS_HOVER,
                          text_color=T.TEXT_SOFT, text_color_disabled=T.DISABLED,
                          **kwargs)
@@ -146,13 +148,169 @@ class MiniScrollbar(tk.Canvas):
 
 
 class GlassCard(ctk.CTkFrame):
-    """Quiet, rounded surface without a second simulated glass border."""
+    """Quiet, rounded surface with an optional accent edge."""
     def __init__(self, master, accent=False, **kw):
         kw.setdefault("fg_color", T.GLASS)
         kw.setdefault("bg_color", T.PAGE)
-        kw.setdefault("border_width", 0)
+        kw.setdefault("border_width", 1 if accent else 0)
+        kw.setdefault("border_color", T.ACCENT_DIM if accent else T.BORDER)
         kw.setdefault("corner_radius", 12)
         super().__init__(master, **kw)
+
+
+class ProfileCard(tk.Canvas):
+    """A compact, selectable profile summary with colour swatches.
+
+    The canvas keeps the card itself out of the CTk colour recorder. Its
+    selected/hovered colours are rendered from the active theme instead, so a
+    theme switch cannot leave a selected card with stale colours.
+    """
+    def __init__(self, parent, name, title, subtitle, colors=(), command=None):
+        self.scale = parent._get_widget_scaling()
+        super().__init__(parent, width=1, height=round(78*self.scale),
+                         highlightthickness=0, bd=0, bg=T.PAGE,
+                         cursor="hand2", takefocus=True)
+        self.name, self.title, self.subtitle = name, title, subtitle
+        self.colors = list(colors)[:6]
+        self.command = command
+        self.selected = self.hovered = self.focused = False
+        self.photo = None
+        self.job = None
+        self.bind("<Configure>", self.refresh)
+        self.bind("<Enter>", lambda e: self.state_change("hovered", True))
+        self.bind("<Leave>", lambda e: self.state_change("hovered", False))
+        self.bind("<FocusIn>", lambda e: self.state_change("focused", True))
+        self.bind("<FocusOut>", lambda e: self.state_change("focused", False))
+        self.bind("<ButtonRelease-1>", self.click)
+        for key in ("<Return>", "<space>"):
+            self.bind(key, lambda e: self.command and self.command(self.name))
+        T.add_listener(self.refresh)
+
+    def refresh(self, event=None):
+        if self.job is not None:
+            try:
+                self.after_cancel(self.job)
+            except Exception:
+                pass
+        self.job = self.after(20, self.render)
+
+    @staticmethod
+    def _fit_text(text, font, width):
+        text = str(text)
+        if font.measure(text) <= width:
+            return text
+        while text and font.measure(text + "…") > width:
+            text = text[:-1]
+        return text + "…" if text else "…"
+
+    def render(self):
+        self.job = None
+        if not self.winfo_exists():
+            return
+        from PIL import Image, ImageDraw, ImageColor, ImageTk
+        from tkinter.font import Font
+        s = self.master._get_widget_scaling()
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 80 or h < 40:
+            return
+        fill = T.SEL if self.selected else (T.GLASS_HOVER if self.hovered else T.GLASS_2)
+        edge = T.ACCENT if self.selected or self.focused else (
+            T.BORDER_HI if self.hovered else T.BORDER)
+        image = Image.new("RGB", (w, h), T.PAGE)
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle(
+            (0, 0, w-1, h-1), radius=round(12*s), fill=ImageColor.getrgb(fill),
+            outline=ImageColor.getrgb(edge), width=max(1, round((2 if self.selected else 1)*s)))
+
+        swatch_w, swatch_gap = round(18*s), round(5*s)
+        swatches_width = len(self.colors) * swatch_w + max(0, len(self.colors)-1) * swatch_gap
+        text_right = w - round(16*s)
+        if self.colors:
+            x0 = text_right - swatches_width
+            y0 = (h-swatch_w)//2
+            for i, color in enumerate(self.colors):
+                rgb = ImageColor.getrgb(color) if isinstance(color, str) else tuple(color)
+                x = x0 + i * (swatch_w + swatch_gap)
+                draw.rounded_rectangle((x, y0, x+swatch_w, y0+swatch_w),
+                                       radius=round(4*s), fill=rgb)
+            text_right = x0 - round(12*s)
+        text_width = max(40, text_right - round(16*s))
+        title_font = Font(self, family=T.F_CARD_SM[0],
+                          size=-round(12*s), weight="bold")
+        subtitle_font = Font(self, family=T.F_SMALL[0], size=-round(11*s))
+        title = self._fit_text(self.title, title_font, text_width)
+        subtitle = self._fit_text(self.subtitle, subtitle_font, text_width)
+        self.photo = ImageTk.PhotoImage(image, master=self)
+        self.delete("all")
+        self.create_image(0, 0, anchor="nw", image=self.photo)
+        self.create_text(round(16*s), round(h*.28), anchor="w", text=title,
+                         font=title_font, fill=T.ACCENT if self.selected else T.TEXT_SOFT)
+        self.create_text(round(16*s), round(h*.65), anchor="w", text=subtitle,
+                         font=subtitle_font, fill=T.TEXT_DIM)
+
+    def state_change(self, field, value):
+        if getattr(self, field) != value:
+            setattr(self, field, value)
+            self.refresh()
+
+    def set_selected(self, value):
+        self.state_change("selected", value)
+
+    def click(self, event):
+        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+            self.focus_set()
+            if self.command:
+                self.command(self.name)
+
+
+class ProfileList(ctk.CTkFrame):
+    """Vertical card list with the small listbox-style selection API."""
+    def __init__(self, master, on_select=None, **kw):
+        kw.setdefault("fg_color", "transparent")
+        super().__init__(master, **kw)
+        self.cards = []
+        self.selected_name = None
+        self.on_select = on_select
+
+    def set_profiles(self, entries):
+        previous = self.selected_name
+        for child in self.winfo_children():
+            child.destroy()
+        self.cards = []
+        names = []
+        for entry in entries:
+            card = ProfileCard(self, entry["name"], entry["title"], entry["subtitle"],
+                               entry.get("colors", ()), command=self._select)
+            card.pack(fill="x", pady=4)
+            self.cards.append(card)
+            names.append(entry["name"])
+        self.selected_name = previous if previous in names else (names[0] if names else None)
+        for card in self.cards:
+            card.set_selected(card.name == self.selected_name)
+        if not entries:
+            ctk.CTkLabel(self, text="No profiles yet. Save the current lighting setup to create one.",
+                         font=T.F_SMALL, text_color=T.TEXT_DIM, justify="left",
+                         anchor="w").pack(fill="x", padx=12, pady=12)
+
+    def _select(self, name):
+        self.selected_name = name
+        for card in self.cards:
+            card.set_selected(card.name == name)
+        if self.on_select:
+            self.on_select(name)
+
+    def curselection(self):
+        for i, card in enumerate(self.cards):
+            if card.name == self.selected_name:
+                return (i,)
+        return ()
+
+    def get(self, index):
+        return self.cards[index].name
+
+    def refresh_theme(self):
+        for card in self.cards:
+            card.refresh()
 
 
 class ModeSurface(tk.Canvas):
